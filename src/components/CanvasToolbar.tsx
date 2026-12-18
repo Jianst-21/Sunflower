@@ -3,6 +3,7 @@ import styles from './CanvasStage.module.css';
 export interface CanvasToolbarProps {
   isPlaying: boolean;
   autoTour: boolean;
+  reducedMotion?: boolean;
   isViewerPreview: boolean;
   showPreviewToggle: boolean;
   onTogglePlay: () => void;
@@ -28,6 +29,7 @@ const ICON_PROPS = {
 export function CanvasToolbar({
   isPlaying,
   autoTour,
+  reducedMotion = false,
   isViewerPreview,
   showPreviewToggle,
   onTogglePlay,
@@ -38,7 +40,9 @@ export function CanvasToolbar({
   onResetView,
   onTogglePreview,
 }: CanvasToolbarProps) {
-  const playLabel = isPlaying ? 'Pause animation' : 'Play animation';
+  const effectivePlaying = reducedMotion ? false : isPlaying;
+  const effectiveAutoTour = reducedMotion ? false : autoTour;
+  const playLabel = effectivePlaying ? 'Pause animation' : 'Play animation';
   const previewLabel = isViewerPreview ? 'Exit preview' : 'Preview recipient';
 
   return (
@@ -52,12 +56,13 @@ export function CanvasToolbar({
           type="button"
           className={styles.toolbarButton}
           aria-label={playLabel}
-          aria-pressed={isPlaying}
+          aria-pressed={effectivePlaying}
           title={playLabel}
+          disabled={reducedMotion}
           onClick={onTogglePlay}
         >
           <svg {...ICON_PROPS}>
-            {isPlaying ? (
+            {effectivePlaying ? (
               <>
                 <line x1="7" y1="4.75" x2="7" y2="15.25" />
                 <line x1="13" y1="4.75" x2="13" y2="15.25" />
@@ -98,15 +103,19 @@ export function CanvasToolbar({
         </button>
       </div>
 
-      <span className={styles.toolbarDivider} aria-hidden="true" />
+      <span
+        className={`${styles.toolbarDivider} ${styles.desktopZoomControl}`}
+        aria-hidden="true"
+      />
 
       <div className={styles.toolbarGroup}>
         <button
           type="button"
           className={styles.toolbarButton}
           aria-label="Auto-tour camera"
-          aria-pressed={autoTour}
+          aria-pressed={effectiveAutoTour}
           title="Auto-tour camera"
+          disabled={reducedMotion}
           onClick={onToggleAutoTour}
         >
           <svg {...ICON_PROPS}>
@@ -123,7 +132,7 @@ export function CanvasToolbar({
 
         <button
           type="button"
-          className={styles.toolbarButton}
+          className={`${styles.toolbarButton} ${styles.desktopZoomControl}`}
           aria-label="Zoom in"
           title="Zoom in"
           onClick={onZoomIn}
@@ -136,7 +145,7 @@ export function CanvasToolbar({
 
         <button
           type="button"
-          className={styles.toolbarButton}
+          className={`${styles.toolbarButton} ${styles.desktopZoomControl}`}
           aria-label="Zoom out"
           title="Zoom out"
           onClick={onZoomOut}

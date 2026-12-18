@@ -273,9 +273,9 @@ describe('engine/camera-rig', () => {
       expect(bloomClose.targetY).toBeGreaterThan(0.3);
 
       const quote = settleAt(1.0);
-      expect(quote.distance).toBeCloseTo(6.4, 1);
+      expect(quote.distance).toBeCloseTo(7.2, 1);
       expect(quote.pitch).toBeCloseTo(0.18, 1);
-      expect(quote.targetY).toBeCloseTo(-0.15, 2);
+      expect(quote.targetY).toBeCloseTo(0.05, 2);
     });
   });
 });

@@ -638,4 +638,64 @@ describe('engine/flower-scene', () => {
 
     scene.dispose();
   });
+
+  it('keeps playback and auto-tour disabled and notifies callbacks under reducedMotion', () => {
+    const canvas = document.createElement('canvas');
+    const mock = createMockRenderer();
+    const onPlayingChange = vi.fn();
+    const onAutoTourChange = vi.fn();
+
+    const scene = new FlowerScene(canvas, makeConfig({ reducedMotion: true }), {
+      initialTier: makeTier({ maxInstances: 120 }),
+      rendererFactory: () => mock.renderer,
+      callbacks: { onPlayingChange, onAutoTourChange },
+    });
+
+    const threeScene = mock.getLastScene()!;
+    const mesh = threeScene.children.find(
+      (obj) => obj instanceof THREE.InstancedMesh,
+    ) as THREE.InstancedMesh;
+    const mat = mesh.material as THREE.ShaderMaterial;
+
+    scene.setPlaying(true);
+    expect(scene.isPlaying()).toBe(false);
+    expect(onPlayingChange).toHaveBeenCalledWith(false);
+    expect(rafQueue.size).toBe(0);
+
+    scene.setAutoTour(true);
+    expect(onAutoTourChange).toHaveBeenCalledWith(false);
+    expect(rafQueue.size).toBe(0);
+
+    onPlayingChange.mockClear();
+    scene.replay();
+    expect(scene.isPlaying()).toBe(false);
+    expect(mat.uniforms.uPhaseProgress.value).toBe(1);
+    expect(onPlayingChange).toHaveBeenCalledWith(false);
+    expect(rafQueue.size).toBe(0);
+
+    scene.dispose();
+  });
+
+  it('notifies onPlayingChange and onAutoTourChange when updateConfig enables reducedMotion', () => {
+    const canvas = document.createElement('canvas');
+    const mock = createMockRenderer();
+    const onPlayingChange = vi.fn();
+    const onAutoTourChange = vi.fn();
+
+    const scene = new FlowerScene(canvas, makeConfig({ reducedMotion: false }), {
+      initialTier: makeTier({ maxInstances: 120 }),
+      rendererFactory: () => mock.renderer,
+      callbacks: { onPlayingChange, onAutoTourChange },
+    });
+
+    expect(scene.isPlaying()).toBe(true);
+    scene.updateConfig(makeConfig({ reducedMotion: true }));
+
+    expect(scene.isPlaying()).toBe(false);
+    expect(onPlayingChange).toHaveBeenCalledWith(false);
+    expect(onAutoTourChange).toHaveBeenCalledWith(false);
+    expect(rafQueue.size).toBe(0);
+
+    scene.dispose();
+  });
 });

@@ -23,9 +23,9 @@ export const CAMERA_BOUNDS = {
 
 export const DEFAULT_CAMERA_VIEW = {
   yaw: 0.22,
-  pitch: 0.22,
-  distance: 6.4,
-  targetY: -0.15,
+  pitch: 0.18,
+  distance: 7.2,
+  targetY: 0.05,
 } as const;
 
 export interface CameraRigState {
@@ -52,8 +52,8 @@ const TOUR_KEYFRAMES: ReadonlyArray<{ progress: number; pose: CameraPose }> = [
   { progress: 0.25, pose: { yaw: 0.08, pitch: 0.18, distance: 7.1, targetY: -0.2 } },
   { progress: 0.45, pose: { yaw: 0.52, pitch: -0.18, distance: 5.8, targetY: -0.6 } },
   { progress: 0.65, pose: { yaw: 0.82, pitch: 0.48, distance: 3.8, targetY: 0.55 } },
-  { progress: 0.85, pose: { yaw: 0.16, pitch: 0.2, distance: 6.25, targetY: -0.14 } },
-  { progress: 1.0, pose: { yaw: 0.22, pitch: 0.18, distance: 6.4, targetY: -0.15 } },
+  { progress: 0.85, pose: { yaw: 0.16, pitch: 0.2, distance: 7.0, targetY: 0.05 } },
+  { progress: 1.0, pose: { yaw: 0.22, pitch: 0.18, distance: 7.2, targetY: 0.05 } },
 ];
 
 const CANONICAL_PHASE_PROGRESS: Record<AnimationPhase, number> = {

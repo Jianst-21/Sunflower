@@ -1,3 +1,5 @@
+import { clamp } from '../core/math';
+
 export interface SnapshotQuote {
   title?: string;
   message?: string;
@@ -118,6 +120,211 @@ function wrapTextLines(
   return lines;
 }
 
+function truncateLineWithEllipsis(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+): string {
+  const ellipsis = '...';
+  const cleaned = text.trimEnd();
+  if (ctx.measureText(`${cleaned}${ellipsis}`).width <= maxWidth) {
+    return `${cleaned}${ellipsis}`;
+  }
+  if (ctx.measureText(ellipsis).width > maxWidth) {
+    return ellipsis;
+  }
+
+  const chars = Array.from(cleaned);
+  while (
+    chars.length > 0 &&
+    ctx.measureText(`${chars.join('').trimEnd()}${ellipsis}`).width > maxWidth
+  ) {
+    chars.pop();
+  }
+  return `${chars.join('').trimEnd()}${ellipsis}`;
+}
+
+function clampLines(
+  ctx: CanvasRenderingContext2D,
+  lines: readonly string[],
+  maxLines: number,
+  maxWidth: number,
+): string[] {
+  if (maxLines <= 0 || lines.length === 0) {
+    return [];
+  }
+  if (lines.length <= maxLines) {
+    return [...lines];
+  }
+  const kept = lines.slice(0, maxLines);
+  kept[maxLines - 1] = truncateLineWithEllipsis(ctx, kept[maxLines - 1], maxWidth);
+  return kept;
+}
+
+function drawQuoteOverlay(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  quote: SnapshotQuote,
+): void {
+  if (width <= 0 || height <= 0) {
+    return;
+  }
+
+  const title = quote.title?.trim() ?? '';
+  const message = quote.message?.trim() ?? '';
+  const sender = quote.sender?.trim() ?? '';
+  if (!title && !message && !sender) {
+    return;
+  }
+
+  const maxQuoteHeight = Math.round(height * 0.45);
+  const paddingX = Math.max(12, Math.min(Math.round(width * 0.08), 96));
+  const paddingBottom = Math.max(10, Math.min(Math.round(height * 0.05), 64));
+  const maxTextWidth = Math.max(80, width - paddingX * 2);
+  const availableTextHeight = Math.max(0, maxQuoteHeight - paddingBottom);
+  if (availableTextHeight <= 0) {
+    return;
+  }
+
+  const scaleRef = Math.min(width, height);
+  const titleSize = Math.round(clamp(scaleRef * 0.045, 12, 44));
+  const messageSize = Math.round(clamp(scaleRef * 0.03, 10, 28));
+  const senderSize = Math.round(clamp(scaleRef * 0.025, 9, 22));
+
+  const titleLineHeight = Math.round(titleSize * 1.2);
+  const messageLineHeight = Math.round(messageSize * 1.35);
+  const senderLineHeight = Math.round(senderSize * 1.25);
+
+  const titleGap = Math.max(4, Math.round(messageSize * 0.35));
+  const senderGap = Math.max(4, Math.round(senderSize * 0.5));
+
+  ctx.font = `600 ${titleSize}px ${EDITORIAL_FONT_STACK}`;
+  const rawTitleLines = title ? wrapTextLines(ctx, title, maxTextWidth) : [];
+
+  ctx.font = `400 ${messageSize}px ${EDITORIAL_FONT_STACK}`;
+  const rawMessageLines = message ? wrapTextLines(ctx, message, maxTextWidth) : [];
+
+  ctx.font = `400 ${senderSize}px ${EDITORIAL_FONT_STACK}`;
+  const rawSenderLines = sender ? wrapTextLines(ctx, sender, maxTextWidth) : [];
+
+  const finalSenderLines =
+    rawSenderLines.length > 0 && senderLineHeight <= availableTextHeight
+      ? clampLines(ctx, rawSenderLines, 1, maxTextWidth)
+      : [];
+
+  const reserveSender = finalSenderLines.length > 0;
+  const senderCost = reserveSender ? senderLineHeight : 0;
+
+  let maxTitleLines = 0;
+  if (rawTitleLines.length > 0) {
+    for (
+      let candidate = Math.min(2, rawTitleLines.length);
+      candidate >= 1;
+      candidate -= 1
+    ) {
+      const gap = reserveSender ? senderGap : 0;
+      if (candidate * titleLineHeight + gap + senderCost <= availableTextHeight) {
+        maxTitleLines = candidate;
+        break;
+      }
+    }
+  }
+
+  ctx.font = `600 ${titleSize}px ${EDITORIAL_FONT_STACK}`;
+  const finalTitleLines = clampLines(ctx, rawTitleLines, maxTitleLines, maxTextWidth);
+
+  const titleHeight = finalTitleLines.length * titleLineHeight;
+  const gapBeforeMessage = finalTitleLines.length > 0 ? titleGap : 0;
+  const gapAfterMessage = reserveSender ? senderGap : 0;
+  const messageBudget =
+    rawMessageLines.length > 0
+      ? availableTextHeight - titleHeight - senderCost - gapBeforeMessage - gapAfterMessage
+      : 0;
+  const maxMessageLines =
+    messageBudget >= messageLineHeight
+      ? Math.floor(messageBudget / messageLineHeight)
+      : 0;
+
+  ctx.font = `400 ${messageSize}px ${EDITORIAL_FONT_STACK}`;
+  const finalMessageLines = clampLines(
+    ctx,
+    rawMessageLines,
+    maxMessageLines,
+    maxTextWidth,
+  );
+
+  if (
+    finalTitleLines.length === 0 &&
+    finalMessageLines.length === 0 &&
+    finalSenderLines.length === 0
+  ) {
+    return;
+  }
+
+  const finalTitleGap =
+    finalTitleLines.length > 0 && finalMessageLines.length > 0 ? titleGap : 0;
+  const finalSenderGap =
+    finalSenderLines.length > 0 &&
+    (finalTitleLines.length > 0 || finalMessageLines.length > 0)
+      ? senderGap
+      : 0;
+
+  const blockHeight =
+    finalTitleLines.length * titleLineHeight +
+    finalTitleGap +
+    finalMessageLines.length * messageLineHeight +
+    finalSenderGap +
+    finalSenderLines.length * senderLineHeight;
+
+  const fadeHeadroom = Math.round(height * 0.08);
+  const scrimHeight = Math.min(
+    maxQuoteHeight,
+    blockHeight + paddingBottom + fadeHeadroom,
+  );
+  const scrimStartY = Math.max(height - maxQuoteHeight, height - scrimHeight);
+  const scrim = ctx.createLinearGradient(0, scrimStartY, 0, height);
+  scrim.addColorStop(0, 'rgba(11, 12, 14, 0)');
+  scrim.addColorStop(0.55, 'rgba(11, 12, 14, 0.72)');
+  scrim.addColorStop(1, 'rgba(11, 12, 14, 0.88)');
+  ctx.fillStyle = scrim;
+  ctx.fillRect(0, scrimStartY, width, height - scrimStartY);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const centerX = width * 0.5;
+  let cursorY = Math.max(height - maxQuoteHeight, height - paddingBottom - blockHeight);
+
+  if (finalTitleLines.length > 0) {
+    ctx.font = `600 ${titleSize}px ${EDITORIAL_FONT_STACK}`;
+    ctx.fillStyle = QUOTE_PRIMARY_HEX;
+    for (const line of finalTitleLines) {
+      ctx.fillText(line, centerX, cursorY);
+      cursorY += titleLineHeight;
+    }
+    cursorY += finalTitleGap;
+  }
+
+  if (finalMessageLines.length > 0) {
+    ctx.font = `400 ${messageSize}px ${EDITORIAL_FONT_STACK}`;
+    ctx.fillStyle = QUOTE_PRIMARY_HEX;
+    for (const line of finalMessageLines) {
+      ctx.fillText(line, centerX, cursorY);
+      cursorY += messageLineHeight;
+    }
+    cursorY += finalSenderGap;
+  }
+
+  if (finalSenderLines.length > 0) {
+    ctx.font = `400 ${senderSize}px ${EDITORIAL_FONT_STACK}`;
+    ctx.fillStyle = QUOTE_MUTED_HEX;
+    for (const line of finalSenderLines) {
+      ctx.fillText(line, centerX, cursorY);
+      cursorY += senderLineHeight;
+    }
+  }
+}
+
 function defaultTriggerDownload(dataUrl: string, filename: string): boolean {
   if (typeof document === 'undefined') {
     return false;
@@ -136,11 +343,6 @@ async function compositeSnapshot(
   canvasDataUrl: string,
   quote: SnapshotQuote,
 ): Promise<string> {
-  const title = quote.title?.trim() ?? '';
-  const message = quote.message?.trim() ?? '';
-  const sender = quote.sender?.trim() ?? '';
-  const hasQuote = title.length > 0 || message.length > 0 || sender.length > 0;
-
   let img: HTMLImageElement;
   try {
     img = await loadImage(canvasDataUrl);
@@ -163,86 +365,7 @@ async function compositeSnapshot(
   ctx.fillRect(0, 0, width, height);
   ctx.drawImage(img, 0, 0, width, height);
 
-  if (!hasQuote) {
-    return outCanvas.toDataURL('image/png');
-  }
-
-  const paddingX = Math.max(28, Math.round(width * 0.08));
-  const paddingBottom = Math.max(28, Math.round(height * 0.065));
-  const maxTextWidth = Math.max(120, width - paddingX * 2);
-
-  const titleSize = Math.round(Math.min(44, Math.max(22, width * 0.036)));
-  const messageSize = Math.round(Math.min(28, Math.max(16, width * 0.023)));
-  const senderSize = Math.round(Math.min(22, Math.max(13, width * 0.018)));
-
-  const titleLineHeight = Math.round(titleSize * 1.25);
-  const messageLineHeight = Math.round(messageSize * 1.45);
-  const senderLineHeight = Math.round(senderSize * 1.35);
-
-  ctx.font = `600 ${titleSize}px ${EDITORIAL_FONT_STACK}`;
-  const titleLines = title ? wrapTextLines(ctx, title, maxTextWidth) : [];
-
-  ctx.font = `400 ${messageSize}px ${EDITORIAL_FONT_STACK}`;
-  const messageLines = message ? wrapTextLines(ctx, message, maxTextWidth) : [];
-
-  ctx.font = `400 ${senderSize}px ${EDITORIAL_FONT_STACK}`;
-  const senderLines = sender ? wrapTextLines(ctx, sender, maxTextWidth) : [];
-
-  const titleGap = titleLines.length > 0 && messageLines.length > 0 ? 10 : 0;
-  const senderGap =
-    senderLines.length > 0 && (titleLines.length > 0 || messageLines.length > 0)
-      ? 12
-      : 0;
-
-  const blockHeight =
-    titleLines.length * titleLineHeight +
-    titleGap +
-    messageLines.length * messageLineHeight +
-    senderGap +
-    senderLines.length * senderLineHeight;
-
-  const scrimHeight = Math.min(height, blockHeight + paddingBottom + Math.round(height * 0.14));
-  const scrimStartY = Math.max(0, height - scrimHeight);
-  const scrim = ctx.createLinearGradient(0, scrimStartY, 0, height);
-  scrim.addColorStop(0, 'rgba(11, 12, 14, 0)');
-  scrim.addColorStop(0.55, 'rgba(11, 12, 14, 0.72)');
-  scrim.addColorStop(1, 'rgba(11, 12, 14, 0.88)');
-  ctx.fillStyle = scrim;
-  ctx.fillRect(0, scrimStartY, width, height - scrimStartY);
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  const centerX = width * 0.5;
-  let cursorY = Math.max(paddingBottom, height - paddingBottom - blockHeight);
-
-  if (titleLines.length > 0) {
-    ctx.font = `600 ${titleSize}px ${EDITORIAL_FONT_STACK}`;
-    ctx.fillStyle = QUOTE_PRIMARY_HEX;
-    for (const line of titleLines) {
-      ctx.fillText(line, centerX, cursorY);
-      cursorY += titleLineHeight;
-    }
-    cursorY += titleGap;
-  }
-
-  if (messageLines.length > 0) {
-    ctx.font = `400 ${messageSize}px ${EDITORIAL_FONT_STACK}`;
-    ctx.fillStyle = QUOTE_PRIMARY_HEX;
-    for (const line of messageLines) {
-      ctx.fillText(line, centerX, cursorY);
-      cursorY += messageLineHeight;
-    }
-    cursorY += senderGap;
-  }
-
-  if (senderLines.length > 0) {
-    ctx.font = `400 ${senderSize}px ${EDITORIAL_FONT_STACK}`;
-    ctx.fillStyle = QUOTE_MUTED_HEX;
-    for (const line of senderLines) {
-      ctx.fillText(line, centerX, cursorY);
-      cursorY += senderLineHeight;
-    }
-  }
+  drawQuoteOverlay(ctx, width, height, quote);
 
   return outCanvas.toDataURL('image/png');
 }

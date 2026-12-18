@@ -366,4 +366,44 @@ describe('App integration', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(downloadBtn).toHaveFocus();
   });
+
+  it('disables Play/Pause and Auto-Tour controls under prefers-reduced-motion: reduce', () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+
+    try {
+      const { factory, bundle } = createSceneHarness();
+      render(<App initialSearch="" sceneFactory={factory} />);
+
+      const playButton = screen.getByRole('button', { name: 'Play animation' });
+      const autoTourButton = screen.getByRole('button', { name: 'Auto-tour camera' });
+
+      expect(playButton).toBeDisabled();
+      expect(playButton).toHaveAttribute('aria-pressed', 'false');
+      expect(autoTourButton).toBeDisabled();
+      expect(autoTourButton).toHaveAttribute('aria-pressed', 'false');
+
+      expect(screen.getByRole('button', { name: 'Replay bloom' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Reset view' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Zoom in' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Zoom out' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Preview recipient' })).toBeEnabled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Replay bloom' }));
+      expect(bundle.scene.replay).toHaveBeenCalledTimes(1);
+      expect(playButton).toBeDisabled();
+      expect(playButton).toHaveAttribute('aria-pressed', 'false');
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
 });

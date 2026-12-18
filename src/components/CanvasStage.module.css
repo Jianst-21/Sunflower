@@ -160,6 +160,10 @@
   flex-shrink: 0;
 }
 
+.desktopZoomControl {
+  display: inline-flex;
+}
+
 .phaseBar {
   display: flex;
   flex-direction: column;
@@ -348,6 +352,12 @@
 
   .toolbarDivider {
     display: block;
+  }
+}
+
+@media (max-width: 439.98px) {
+  .desktopZoomControl {
+    display: none;
   }
 }
 

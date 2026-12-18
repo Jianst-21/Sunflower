@@ -317,6 +317,7 @@ describe('FlowerCanvas', () => {
     );
 
     const onPhaseChange = vi.fn();
+    const onPlayingChange = vi.fn();
     const onAutoTourChange = vi.fn();
     const onTierChange = vi.fn();
     const ref = createRef<FlowerCanvasHandle>();
@@ -327,6 +328,7 @@ describe('FlowerCanvas', () => {
         config={SAMPLE_CONFIG}
         sceneFactory={sceneFactory}
         onPhaseChange={onPhaseChange}
+        onPlayingChange={onPlayingChange}
         onAutoTourChange={onAutoTourChange}
         onTierChange={onTierChange}
         ariaLabel="Sunflower 3D canvas"
@@ -340,6 +342,7 @@ describe('FlowerCanvas', () => {
     expect(canvas).toBeInTheDocument();
 
     capturedOptions?.callbacks?.onPhaseChange?.('stem', 0.3, 4.8);
+    capturedOptions?.callbacks?.onPlayingChange?.(false);
     capturedOptions?.callbacks?.onAutoTourChange?.(false);
     const mockTier = {
       tier: 'medium' as const,
@@ -351,6 +354,7 @@ describe('FlowerCanvas', () => {
     };
     capturedOptions?.callbacks?.onTierChange?.(mockTier);
     expect(onPhaseChange).toHaveBeenCalledWith('stem', 0.3, 4.8);
+    expect(onPlayingChange).toHaveBeenCalledWith(false);
     expect(onAutoTourChange).toHaveBeenCalledWith(false);
     expect(onTierChange).toHaveBeenCalledWith(mockTier);
 

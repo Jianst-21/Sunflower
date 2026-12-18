@@ -75,6 +75,7 @@ export interface FlowerSceneCallbacks {
     progress: number,
     elapsedSeconds: number,
   ) => void;
+  onPlayingChange?: (playing: boolean) => void;
   onTierChange?: (tier: TierConfig) => void;
   onContextError?: (message: string) => void;
   onAutoTourChange?: (enabled: boolean) => void;
@@ -286,12 +287,18 @@ export class FlowerScene {
     }
 
     if (reducedChanged && this.config.reducedMotion) {
+      const prevPlaying = this.playing;
+      const prevAutoTour = this.cameraRig.getState().autoTour;
       this.playing = false;
       this.progress = 1;
       this.elapsedSeconds = CYCLE_DURATION_SECONDS;
       this.cameraRig.snapToDefault();
       this.stopLoop();
       this.notifyPhaseChange(true);
+      if (prevPlaying !== this.playing) {
+        this.callbacks.onPlayingChange?.(false);
+      }
+      this.syncAutoTour(prevAutoTour);
     }
 
     this.applyUniformsAndCamera(0);
@@ -310,6 +317,7 @@ export class FlowerScene {
       return;
     }
 
+    const prevPlaying = this.playing;
     this.playing = playing && !this.config.reducedMotion;
     if (this.playing) {
       this.lastTimestamp = null;
@@ -318,6 +326,10 @@ export class FlowerScene {
       this.ensureLoop();
     } else {
       this.stopLoop();
+    }
+
+    if (this.config.reducedMotion || prevPlaying !== this.playing) {
+      this.callbacks.onPlayingChange?.(this.playing);
     }
   }
 
@@ -330,16 +342,21 @@ export class FlowerScene {
       return;
     }
 
-    this.elapsedSeconds = 0;
-    this.progress = 0;
+    const prevPlaying = this.playing;
+    const prevAutoTour = this.cameraRig.getState().autoTour;
     this.frameDurations = [];
     this.lastTimestamp = null;
-    this.playing = !this.config.reducedMotion;
 
     if (this.config.reducedMotion) {
       this.progress = 1;
       this.elapsedSeconds = CYCLE_DURATION_SECONDS;
+      this.playing = false;
       this.cameraRig.snapToDefault();
+      this.stopLoop();
+    } else {
+      this.elapsedSeconds = 0;
+      this.progress = 0;
+      this.playing = true;
     }
 
     this.applyUniformsAndCamera(0);
@@ -347,6 +364,12 @@ export class FlowerScene {
       this.renderFrame();
     }
     this.notifyPhaseChange(true);
+    if (this.config.reducedMotion) {
+      this.callbacks.onPlayingChange?.(false);
+      this.syncAutoTour(prevAutoTour);
+    } else if (prevPlaying !== this.playing) {
+      this.callbacks.onPlayingChange?.(this.playing);
+    }
 
     if (this.shouldContinueLoop()) {
       this.ensureLoop();
@@ -377,8 +400,13 @@ export class FlowerScene {
     }
 
     const prev = this.cameraRig.getState().autoTour;
-    this.cameraRig.setAutoTour(enabled);
-    this.syncAutoTour(prev);
+    if (this.config.reducedMotion) {
+      this.cameraRig.setAutoTour(false);
+      this.callbacks.onAutoTourChange?.(false);
+    } else {
+      this.cameraRig.setAutoTour(enabled);
+      this.syncAutoTour(prev);
+    }
 
     if (this.shouldContinueLoop()) {
       this.ensureLoop();

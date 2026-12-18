@@ -46,6 +46,7 @@ export interface FlowerCanvasProps {
     progress: number,
     elapsedSeconds: number,
   ) => void;
+  onPlayingChange?: (playing: boolean) => void;
   onAutoTourChange?: (enabled: boolean) => void;
   onTierChange?: (tier: TierConfig) => void;
   onContextError?: (message: string) => void;
@@ -105,6 +106,7 @@ export const FlowerCanvas = forwardRef<FlowerCanvasHandle, FlowerCanvasProps>(
       config,
       sceneFactory,
       onPhaseChange,
+      onPlayingChange,
       onAutoTourChange,
       onTierChange,
       onContextError,
@@ -127,12 +129,14 @@ export const FlowerCanvas = forwardRef<FlowerCanvasHandle, FlowerCanvasProps>(
 
     const callbacksRef = useRef({
       onPhaseChange,
+      onPlayingChange,
       onAutoTourChange,
       onTierChange,
       onContextError,
     });
     callbacksRef.current = {
       onPhaseChange,
+      onPlayingChange,
       onAutoTourChange,
       onTierChange,
       onContextError,
@@ -203,6 +207,9 @@ export const FlowerCanvas = forwardRef<FlowerCanvasHandle, FlowerCanvasProps>(
                 progress,
                 elapsedSeconds,
               );
+            },
+            onPlayingChange: (playing) => {
+              callbacksRef.current.onPlayingChange?.(playing);
             },
             onAutoTourChange: (enabled) => {
               callbacksRef.current.onAutoTourChange?.(enabled);

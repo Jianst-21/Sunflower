@@ -224,5 +224,47 @@ describe('engine/snapshot', () => {
       expect(renderedText).toContain('season');
       expect(renderedText).not.toContain('\u2014');
     });
+
+    it('caps quote height and scrim on a compact 320x240 canvas with a long multi-line message', async () => {
+      class CompactMockImage extends MockImage {
+        override width = 320;
+        override height = 240;
+      }
+      vi.stubGlobal('Image', CompactMockImage);
+
+      const message20Lines = Array.from(
+        { length: 20 },
+        (_, idx) => `Line ${idx + 1} bright bloom`,
+      ).join('\n');
+      const paddedMessage = `${message20Lines} ${'sunlight '.repeat(10)}`.slice(0, 280);
+
+      await exportFlowerSnapshot(
+        'data:image/png;base64,flower',
+        {
+          title: 'A Very Long Title That Should Wrap Across Two Lines Comfortably',
+          message: paddedMessage,
+          sender: 'From Someone Who Truly Cares About You Every Single Day',
+        },
+        {
+          userAgent: 'Mozilla/5.0 Chrome/131.0.0.0',
+          triggerDownload: () => true,
+        },
+      );
+
+      expect(mockCtxState.fillTextCalls.length).toBeGreaterThan(0);
+      for (const call of mockCtxState.fillTextCalls) {
+        expect(call.y).toBeGreaterThanOrEqual(240 * 0.45);
+        expect(call.y).toBeLessThan(240);
+      }
+
+      // First fillRect is the backdrop; second fillRect is the bottom gradient scrim.
+      expect(mockCtxState.fillRectCalls.length).toBeGreaterThanOrEqual(2);
+      const scrimRect = mockCtxState.fillRectCalls[1];
+      expect(scrimRect.y).toBeGreaterThanOrEqual(240 * 0.5);
+      expect(scrimRect.y + scrimRect.h).toBe(240);
+
+      const renderedLines = mockCtxState.fillTextCalls.map((call) => call.text);
+      expect(renderedLines.some((line) => line.endsWith('...'))).toBe(true);
+    });
   });
 });

@@ -298,25 +298,39 @@ export function App({ initialSearch, sceneFactory }: AppProps) {
   }, [clearShareFeedback]);
 
   const handleTogglePlay = useCallback(() => {
+    if (reducedMotion) {
+      setIsPlaying(false);
+      canvasRef.current?.setPlaying(false);
+      return;
+    }
     const next = !isPlaying;
     setIsPlaying(next);
     canvasRef.current?.setPlaying(next);
-  }, [isPlaying]);
+  }, [isPlaying, reducedMotion]);
 
   const handleReplay = useCallback(() => {
     canvasRef.current?.replay();
+    if (reducedMotion) {
+      setIsPlaying(false);
+      return;
+    }
     setIsPlaying(true);
-  }, []);
+  }, [reducedMotion]);
 
   const handleSeekPhase = useCallback((phase: AnimationPhase) => {
     canvasRef.current?.seekPhase(phase);
   }, []);
 
   const handleToggleAutoTour = useCallback(() => {
+    if (reducedMotion) {
+      setAutoTour(false);
+      canvasRef.current?.setAutoTour(false);
+      return;
+    }
     const next = !autoTour;
     setAutoTour(next);
     canvasRef.current?.setAutoTour(next);
-  }, [autoTour]);
+  }, [autoTour, reducedMotion]);
 
   const handleZoomIn = useCallback(() => {
     canvasRef.current?.zoomIn();
@@ -472,6 +486,7 @@ export function App({ initialSearch, sceneFactory }: AppProps) {
           config={sceneConfig}
           sceneFactory={sceneFactory}
           onPhaseChange={handlePhaseChange}
+          onPlayingChange={setIsPlaying}
           onAutoTourChange={setAutoTour}
           ariaLabel={`Interactive 3D ${activeFlower.name.toLowerCase()} word animation`}
         />
@@ -481,6 +496,7 @@ export function App({ initialSearch, sceneFactory }: AppProps) {
           <CanvasToolbar
             isPlaying={isPlaying}
             autoTour={autoTour}
+            reducedMotion={reducedMotion}
             isViewerPreview={isPreviewMode}
             showPreviewToggle={mode === 'studio'}
             onTogglePlay={handleTogglePlay}
