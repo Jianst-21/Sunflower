@@ -5,128 +5,19 @@ import {
   normalizeVec3,
   quatFromUnitVectors,
   smoothstep,
-  type Quat,
   type Vec3,
 } from '../core/math';
+import {
+  allocateBudgets,
+  createRng,
+  cross,
+  mixRgb,
+  quatFromFrame,
+  sampleCloudPos,
+  sampleSurfacePatch,
+  surfaceTangents,
+} from './geometry-helpers';
 import type { FlowerDefinition, FlowerPalette, WordInstanceSpec } from './types';
-
-function createRng(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function cross(a: Vec3, b: Vec3): Vec3 {
-  return [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  ];
-}
-
-function quatFromFrame(tangentHint: Vec3, normalInput: Vec3): Quat {
-  const n = normalizeVec3(normalInput);
-  const dotTN =
-    tangentHint[0] * n[0] + tangentHint[1] * n[1] + tangentHint[2] * n[2];
-  const rawX: Vec3 = [
-    tangentHint[0] - dotTN * n[0],
-    tangentHint[1] - dotTN * n[1],
-    tangentHint[2] - dotTN * n[2],
-  ];
-  if (Math.hypot(rawX[0], rawX[1], rawX[2]) < 1e-5) {
-    return quatFromUnitVectors([0, 0, 1], n);
-  }
-
-  const eX = normalizeVec3(rawX);
-  const eY = normalizeVec3(cross(n, eX));
-
-  const m00 = eX[0];
-  const m01 = eY[0];
-  const m02 = n[0];
-  const m10 = eX[1];
-  const m11 = eY[1];
-  const m12 = n[1];
-  const m20 = eX[2];
-  const m21 = eY[2];
-  const m22 = n[2];
-
-  const trace = m00 + m11 + m22;
-  let x: number;
-  let y: number;
-  let z: number;
-  let w: number;
-
-  if (trace > 0) {
-    const s = 0.5 / Math.sqrt(trace + 1);
-    w = 0.25 / s;
-    x = (m21 - m12) * s;
-    y = (m02 - m20) * s;
-    z = (m10 - m01) * s;
-  } else if (m00 > m11 && m00 > m22) {
-    const s = 2 * Math.sqrt(1 + m00 - m11 - m22);
-    w = (m21 - m12) / s;
-    x = 0.25 * s;
-    y = (m01 + m10) / s;
-    z = (m02 + m20) / s;
-  } else if (m11 > m22) {
-    const s = 2 * Math.sqrt(1 + m11 - m00 - m22);
-    w = (m02 - m20) / s;
-    x = (m01 + m10) / s;
-    y = 0.25 * s;
-    z = (m12 + m21) / s;
-  } else {
-    const s = 2 * Math.sqrt(1 + m22 - m00 - m11);
-    w = (m10 - m01) / s;
-    x = (m02 + m20) / s;
-    y = (m12 + m21) / s;
-    z = 0.25 * s;
-  }
-
-  const len = Math.hypot(x, y, z, w);
-  if (!Number.isFinite(len) || len === 0) {
-    return [0, 0, 0, 1];
-  }
-  return [x / len, y / len, z / len, w / len];
-}
-
-function mixRgb(
-  a: readonly [number, number, number],
-  b: readonly [number, number, number],
-  t: number,
-  shade = 1,
-): readonly [number, number, number] {
-  return [
-    clamp(mix(a[0], b[0], t) * shade, 0, 255),
-    clamp(mix(a[1], b[1], t) * shade, 0, 255),
-    clamp(mix(a[2], b[2], t) * shade, 0, 255),
-  ];
-}
-
-function sampleCloudPos(rng: () => number): Vec3 {
-  const angle = rng() * Math.PI * 2;
-  const radius = mix(4.5, 9.5, Math.sqrt(rng()));
-  const height = mix(-4.0, 5.0, rng());
-  return [
-    Math.cos(angle) * radius,
-    height,
-    Math.sin(angle) * radius * 0.88,
-  ];
-}
-
-function allocateBudgets(
-  budget: number,
-  ratios: readonly [number, number, number, number],
-): [number, number, number, number] {
-  const c = Math.max(1, Math.floor(budget * ratios[0]));
-  const s = Math.max(1, Math.floor(budget * ratios[2]));
-  const l = Math.max(1, Math.floor(budget * ratios[3]));
-  const p = Math.max(1, budget - c - s - l);
-  return [c, p, s, l];
-}
 
 function stemCurve(t: number): Vec3 {
   return [
@@ -234,7 +125,7 @@ function generateTulipPoints(
 
   // Central 3-lobed pistil and 6 curved stamens with anther caps
   const cupBase = stemCurve(1.0);
-  const pistilCount = Math.max(1, Math.floor(centerCount * 0.24));
+  const pistilCount = centerCount <= 0 ? 0 : Math.max(1, Math.floor(centerCount * 0.24));
   const stamenTotal = Math.max(0, centerCount - pistilCount);
 
   for (let i = 0; i < pistilCount; i++) {
@@ -260,11 +151,16 @@ function generateTulipPoints(
 
   for (let i = 0; i < stamenTotal; i++) {
     const s = i % 6;
-    const v = clamp((Math.floor(i / 6) + 0.5) / Math.max(1, Math.ceil(stamenTotal / 6)), 0.02, 0.99);
+    const v = clamp(
+      (Math.floor(i / 6) + 0.5) / Math.max(1, Math.ceil(stamenTotal / 6)),
+      0.02,
+      0.99,
+    );
     const basePhi = s * (Math.PI / 3) + Math.PI / 6;
     const filamentR = mix(0.05, 0.17, Math.sin(v * Math.PI * 0.65));
     const antherSwirl = i * GOLDEN_ANGLE;
-    const antherThick = smoothstep(0.72, 0.96, v) * 0.028 * (1 - 0.5 * smoothstep(0.9, 1.0, v));
+    const antherThick =
+      smoothstep(0.72, 0.96, v) * 0.028 * (1 - 0.5 * smoothstep(0.9, 1.0, v));
     const x =
       cupBase[0] +
       Math.cos(basePhi) * filamentR +
@@ -282,7 +178,12 @@ function generateTulipPoints(
       targetPos: [x, y, z],
       orient: quatFromUnitVectors([0, 0, 1], normal),
       part: 'center',
-      color: mixRgb(palette.center, palette.petalOuter, 0.22 * smoothstep(0.72, 1.0, v), shade),
+      color: mixRgb(
+        palette.center,
+        palette.petalOuter,
+        0.22 * smoothstep(0.72, 1.0, v),
+        shade,
+      ),
       bloomDelay: mix(0.04, 0.22, v),
       swayWeight: mix(0.28, 0.48, v),
       scale: mix(0.55, 0.74, smoothstep(0.7, 1.0, v)),
@@ -322,86 +223,63 @@ function generateTulipPoints(
     { attachT: 0.14, azimuth: Math.PI + 0.52, heightSpan: 2.46, maxFlare: 0.8 },
   ] as const;
 
-  const eps = 0.015;
+  let remainingLeaves = leafCount;
   for (let li = 0; li < leafSpecs.length; li++) {
     const cfg = leafSpecs[li];
     const count =
       li === leafSpecs.length - 1
-        ? leafCount - Math.floor(leafCount / 2)
-        : Math.floor(leafCount / 2);
-    const rows = Math.max(3, Math.round(Math.sqrt(count * 2.1)));
-    const interiorTarget = Math.max(1, Math.floor(count * 0.84));
-    let emitted = 0;
-
-    const emitLeafPoint = (u: number, v: number): void => {
-      const p = tulipLeafPoint(
-        cfg.attachT,
-        cfg.azimuth,
-        cfg.heightSpan,
-        cfg.maxFlare,
-        u,
-        v,
-      );
-      const pU = tulipLeafPoint(
-        cfg.attachT,
-        cfg.azimuth,
-        cfg.heightSpan,
-        cfg.maxFlare,
-        clamp(u + eps, -1, 1),
-        v,
-      );
-      const pV = tulipLeafPoint(
-        cfg.attachT,
-        cfg.azimuth,
-        cfg.heightSpan,
-        cfg.maxFlare,
-        u,
-        clamp(v + eps, 0, 1),
-      );
-      const dU: Vec3 = [pU[0] - p[0], pU[1] - p[1], pU[2] - p[2]];
-      const dV: Vec3 = [pV[0] - p[0], pV[1] - p[1], pV[2] - p[2]];
-      let normal = normalizeVec3(cross(dU, dV));
-      const outward: Vec3 = [Math.cos(cfg.azimuth), 0.35, Math.sin(cfg.azimuth)];
-      if (
-        normal[0] * outward[0] + normal[1] * outward[1] + normal[2] * outward[2] <
-        0
-      ) {
-        normal = [-normal[0], -normal[1], -normal[2]];
-      }
-
-      const shade = mix(0.84, 1.08, 0.65 * v + 0.35 * Math.abs(u));
-      instances.push({
-        startPos: sampleCloudPos(rng),
-        targetPos: p,
-        orient: quatFromFrame(dV, normal),
-        part: 'leaf',
-        color: mixRgb(palette.stem, palette.leaf, clamp(0.28 + 0.72 * v, 0, 1), shade),
-        bloomDelay: mix(0.25, 0.46, v),
-        swayWeight: mix(0.06, 0.85, Math.pow(v, 1.15)),
-        scale: mix(0.64, 0.96, v),
-        tokenIndexHint: tokenIdx++,
-      });
-      emitted++;
-    };
-
-    for (let r = 0; r < rows && emitted < interiorTarget; r++) {
-      const vBase = (r + 0.5) / rows;
-      const wFactor = 0.45 + 0.8 * Math.sin(Math.pow(vBase, 0.7) * Math.PI);
-      const cols = Math.max(1, Math.round((interiorTarget / rows) * wFactor));
-      for (let c = 0; c < cols && emitted < interiorTarget; c++) {
-        const v = clamp(vBase + (rng() - 0.5) * (0.48 / rows), 0.03, 0.98);
-        const uBase = cols === 1 ? 0 : (c / (cols - 1)) * 2 - 1;
-        const u = clamp(uBase * 0.88 + (rng() - 0.5) * 0.14, -0.96, 0.96);
-        emitLeafPoint(u, v);
-      }
+        ? Math.max(0, remainingLeaves)
+        : Math.min(
+            remainingLeaves,
+            Math.floor(remainingLeaves / (leafSpecs.length - li)),
+          );
+    if (count <= 0) {
+      continue;
     }
+    remainingLeaves -= count;
 
-    const rimNeeded = count - emitted;
-    for (let k = 0; k < rimNeeded; k++) {
-      const side = k % 2 === 0 ? -1 : 1;
-      const v = clamp(mix(0.12, 0.99, (k + 0.5) / Math.max(1, rimNeeded)), 0.05, 0.995);
-      emitLeafPoint(side * mix(0.86, 0.97, rng()), v);
-    }
+    sampleSurfacePatch({
+      count,
+      aspect: 2.1,
+      interiorRatio: 0.84,
+      widthAtV: (v) => 0.45 + 0.8 * Math.sin(Math.pow(v, 0.7) * Math.PI),
+      rng,
+      emit: (u, v) => {
+        const { pos, dU, dV } = surfaceTangents(
+          (su, sv) =>
+            tulipLeafPoint(
+              cfg.attachT,
+              cfg.azimuth,
+              cfg.heightSpan,
+              cfg.maxFlare,
+              su,
+              sv,
+            ),
+          u,
+          v,
+        );
+        let normal = normalizeVec3(cross(dU, dV));
+        const outward: Vec3 = [Math.cos(cfg.azimuth), 0.35, Math.sin(cfg.azimuth)];
+        if (
+          normal[0] * outward[0] + normal[1] * outward[1] + normal[2] * outward[2] <
+          0
+        ) {
+          normal = [-normal[0], -normal[1], -normal[2]];
+        }
+        const shade = mix(0.84, 1.08, 0.65 * v + 0.35 * Math.abs(u));
+        instances.push({
+          startPos: sampleCloudPos(rng),
+          targetPos: pos,
+          orient: quatFromFrame(dV, normal),
+          part: 'leaf',
+          color: mixRgb(palette.stem, palette.leaf, clamp(0.28 + 0.72 * v, 0, 1), shade),
+          bloomDelay: mix(0.25, 0.46, v),
+          swayWeight: mix(0.06, 0.85, Math.pow(v, 1.15)),
+          scale: mix(0.64, 0.96, v),
+          tokenIndexHint: tokenIdx++,
+        });
+      },
+    });
   }
 
   // Six broad overlapping concave goblet tepals (3 inner + 3 outer offset by 60 deg)
@@ -424,67 +302,42 @@ function generateTulipPoints(
     }
     remainingPetals -= count;
 
-    const rows = Math.max(4, Math.round(Math.sqrt(count * 1.15)));
-    const interiorTarget = Math.max(1, Math.floor(count * 0.84));
-    let emitted = 0;
-
-    const emitPetalPoint = (u: number, v: number): void => {
-      const pos = tulipPetalPoint(baseAngle, whorl, u, v);
-      const posU = tulipPetalPoint(baseAngle, whorl, clamp(u + eps, -1, 1), v);
-      const posV = tulipPetalPoint(baseAngle, whorl, u, clamp(v + eps, 0, 1));
-      const dU: Vec3 = [posU[0] - pos[0], posU[1] - pos[1], posU[2] - pos[2]];
-      const dV: Vec3 = [posV[0] - pos[0], posV[1] - pos[1], posV[2] - pos[2]];
-
-      let normal = normalizeVec3(cross(dU, dV));
-      const outward: Vec3 = [pos[0] - cupBase[0], 0.12, pos[2] - cupBase[2]];
-      if (
-        normal[0] * outward[0] + normal[1] * outward[1] + normal[2] * outward[2] <
-        0
-      ) {
-        normal = [-normal[0], -normal[1], -normal[2]];
-      }
-
-      const colorT = clamp(0.14 * whorl + 0.78 * v + 0.1 * Math.abs(u), 0, 1);
-      const shade = mix(0.88, 1.07, 0.65 * v + 0.2 * whorl + 0.15 * rng());
-
-      instances.push({
-        startPos: sampleCloudPos(rng),
-        targetPos: pos,
-        orient: quatFromFrame(dU, normal),
-        part: 'petal',
-        color: mixRgb(palette.petalInner, palette.petalOuter, colorT, shade),
-        bloomDelay: whorl === 0 ? mix(0.42, 0.78, v) : mix(0.55, 0.96, v),
-        swayWeight: mix(0.32, 1.0, Math.pow(v, 1.15)),
-        scale: mix(0.68, 1.3, 0.22 * whorl + 0.78 * v),
-        tokenIndexHint: tokenIdx++,
-      });
-      emitted++;
-    };
-
-    for (let r = 0; r < rows && emitted < interiorTarget; r++) {
-      const vBase = (r + 0.5) / rows;
-      const wFactor = 0.42 + 0.78 * Math.sin(Math.pow(vBase, 0.55) * Math.PI * 0.94);
-      const cols = Math.max(1, Math.round((interiorTarget / rows) * wFactor));
-      for (let c = 0; c < cols && emitted < interiorTarget; c++) {
-        const v = clamp(vBase + (rng() - 0.5) * (0.45 / rows), 0.03, 0.99);
-        const uBase = cols === 1 ? 0 : (c / (cols - 1)) * 2 - 1;
-        const u = clamp(uBase * 0.88 + (rng() - 0.5) * 0.12, -0.96, 0.96);
-        emitPetalPoint(u, v);
-      }
-    }
-
-    const rimNeeded = count - emitted;
-    for (let m = 0; m < rimNeeded; m++) {
-      const frac = (m + 0.5) / Math.max(1, rimNeeded);
-      if (frac < 0.55) {
-        const u = mix(-0.9, 0.9, frac / 0.55);
-        emitPetalPoint(u, mix(0.9, 0.99, rng()));
-      } else {
-        const side = m % 2 === 0 ? -1 : 1;
-        const v = mix(0.18, 0.95, (frac - 0.55) / 0.45);
-        emitPetalPoint(side * mix(0.88, 0.97, rng()), v);
-      }
-    }
+    sampleSurfacePatch({
+      count,
+      aspect: 1.15,
+      interiorRatio: 0.84,
+      rimStyle: 'cup-lip',
+      widthAtV: (v) => 0.42 + 0.78 * Math.sin(Math.pow(v, 0.55) * Math.PI * 0.94),
+      rng,
+      emit: (u, v) => {
+        const { pos, dU, dV } = surfaceTangents(
+          (su, sv) => tulipPetalPoint(baseAngle, whorl, su, sv),
+          u,
+          v,
+        );
+        let normal = normalizeVec3(cross(dU, dV));
+        const outward: Vec3 = [pos[0] - cupBase[0], 0.12, pos[2] - cupBase[2]];
+        if (
+          normal[0] * outward[0] + normal[1] * outward[1] + normal[2] * outward[2] <
+          0
+        ) {
+          normal = [-normal[0], -normal[1], -normal[2]];
+        }
+        const colorT = clamp(0.14 * whorl + 0.78 * v + 0.1 * Math.abs(u), 0, 1);
+        const shade = mix(0.88, 1.07, 0.65 * v + 0.2 * whorl + 0.15 * rng());
+        instances.push({
+          startPos: sampleCloudPos(rng),
+          targetPos: pos,
+          orient: quatFromFrame(dU, normal),
+          part: 'petal',
+          color: mixRgb(palette.petalInner, palette.petalOuter, colorT, shade),
+          bloomDelay: whorl === 0 ? mix(0.42, 0.78, v) : mix(0.55, 0.96, v),
+          swayWeight: mix(0.32, 1.0, Math.pow(v, 1.15)),
+          scale: mix(0.68, 1.3, 0.22 * whorl + 0.78 * v),
+          tokenIndexHint: tokenIdx++,
+        });
+      },
+    });
   }
 
   return instances.slice(0, targetBudget);

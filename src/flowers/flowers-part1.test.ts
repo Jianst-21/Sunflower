@@ -157,19 +157,23 @@ describe('flowers/part1 (sunflower, rose, tulip)', () => {
     ]);
   });
 
-  it('returns an empty array when budget is zero or negative and respects small positive budgets', () => {
+  it('returns an empty array when budget is zero or negative and handles tiny positive budgets (< 30)', () => {
+    const tinyBudgets = [1, 2, 3, 4, 8, 12, 18, 25, 29, 100];
     for (const flower of PART_ONE_FLOWERS) {
       const palette = resolvePalette(flower.id);
       expect(flower.generatePoints(0, palette)).toEqual([]);
       expect(flower.generatePoints(-50, palette)).toEqual([]);
 
-      const small = flower.generatePoints(100, palette);
-      expect(small.length).toBeGreaterThan(0);
-      expect(small.length).toBeLessThanOrEqual(100);
-
-      const tiny = flower.generatePoints(10, palette);
-      expect(tiny.length).toBeGreaterThan(0);
-      expect(tiny.length).toBeLessThanOrEqual(10);
+      for (const budget of tinyBudgets) {
+        const points = flower.generatePoints(budget, palette);
+        expect(points.length).toBe(budget);
+        const violations: string[] = [];
+        for (let i = 0; i < points.length; i++) {
+          const v = collectSpecViolation(points[i], i);
+          if (v) violations.push(v);
+        }
+        expect(violations).toEqual([]);
+      }
     }
   });
 
