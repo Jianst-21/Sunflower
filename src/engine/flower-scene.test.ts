@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import type { TierConfig } from '../core/device-tier';
+import * as registry from '../flowers/registry';
 import { getProgressForPhase } from './camera-rig';
 import {
   CYCLE_DURATION_SECONDS,
@@ -476,5 +477,165 @@ describe('engine/flower-scene', () => {
 
     scene.dispose();
     expect(scene.captureCanvasDataUrl()).toBeNull();
+  });
+
+  it('ignores isolated outlier stall spikes so a single 2000ms frame does not downgrade tier', () => {
+    const canvas = document.createElement('canvas');
+    const mock = createMockRenderer();
+    const onTierChange = vi.fn();
+
+    const scene = new FlowerScene(canvas, makeConfig({ reducedMotion: false }), {
+      initialTier: makeTier({ tier: 'high', maxInstances: 400, dprCap: 2 }),
+      rendererFactory: () => mock.renderer,
+      callbacks: { onTierChange },
+    });
+
+    for (let i = 0; i < SLOW_FRAME_WINDOW - 1; i += 1) {
+      scene.recordFrameDuration(16);
+    }
+    scene.recordFrameDuration(2000);
+
+    expect(onTierChange).not.toHaveBeenCalled();
+    expect(scene.getTier().tier).toBe('high');
+
+    // A follow-up normal frame still keeps the average well below 42ms.
+    scene.recordFrameDuration(16);
+    expect(onTierChange).not.toHaveBeenCalled();
+    expect(scene.getTier().tier).toBe('high');
+
+    scene.dispose();
+  });
+
+  it('renders only once when tier step-down occurs inside the rAF loop frame', () => {
+    const canvas = document.createElement('canvas');
+    const mock = createMockRenderer();
+    const onTierChange = vi.fn();
+
+    const scene = new FlowerScene(canvas, makeConfig({ reducedMotion: false }), {
+      initialTier: makeTier({ tier: 'high', maxInstances: 400, dprCap: 2 }),
+      rendererFactory: () => mock.renderer,
+      callbacks: { onTierChange },
+    });
+
+    // Establish initial frame timestamp.
+    flushRaf(16);
+    for (let i = 0; i < SLOW_FRAME_WINDOW - 1; i += 1) {
+      flushRaf(SLOW_FRAME_MS + 10);
+    }
+
+    mock.render.mockClear();
+    flushRaf(SLOW_FRAME_MS + 10);
+
+    expect(onTierChange).toHaveBeenCalledTimes(1);
+    expect(mock.render).toHaveBeenCalledTimes(1);
+
+    scene.dispose();
+  });
+
+  it('skips WebGL rebuilds while context is lost and applies updated config/tier on restore', () => {
+    const canvas = document.createElement('canvas');
+    const mock = createMockRenderer();
+    const onTierChange = vi.fn();
+
+    const scene = new FlowerScene(canvas, makeConfig({ flowerId: 'sunflower' }), {
+      initialTier: makeTier({ tier: 'high', maxInstances: 240, dprCap: 2 }),
+      rendererFactory: () => mock.renderer,
+      callbacks: { onTierChange },
+    });
+
+    const threeScene = mock.getLastScene()!;
+    const initialMesh = threeScene.children.find(
+      (obj) => obj instanceof THREE.InstancedMesh,
+    ) as THREE.InstancedMesh;
+    const geomDisposeSpy = vi.spyOn(initialMesh.geometry, 'dispose');
+
+    canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+
+    scene.updateConfig(makeConfig({ flowerId: 'rose' }));
+    for (let i = 0; i < SLOW_FRAME_WINDOW; i += 1) {
+      scene.recordFrameDuration(SLOW_FRAME_MS + 10);
+    }
+
+    // Resource rebuilds are deferred while WebGL context is unavailable.
+    expect(geomDisposeSpy).not.toHaveBeenCalled();
+    expect(onTierChange).toHaveBeenCalledTimes(1);
+    expect(scene.getTier().tier).toBe('medium');
+
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+
+    expect(geomDisposeSpy).toHaveBeenCalledTimes(1);
+    const restoredMesh = threeScene.children.find(
+      (obj) => obj instanceof THREE.InstancedMesh,
+    ) as THREE.InstancedMesh;
+    expect(restoredMesh).not.toBe(initialMesh);
+
+    scene.dispose();
+  });
+
+  it('stops handleFrame immediately if onTierChange disposes the scene', () => {
+    const canvas = document.createElement('canvas');
+    const mock = createMockRenderer();
+    let sceneRef: FlowerScene | null = null;
+    const onTierChange = vi.fn(() => {
+      sceneRef?.dispose();
+    });
+
+    sceneRef = new FlowerScene(canvas, makeConfig({ reducedMotion: false }), {
+      initialTier: makeTier({ tier: 'high', maxInstances: 320, dprCap: 2 }),
+      rendererFactory: () => mock.renderer,
+      callbacks: { onTierChange },
+    });
+
+    flushRaf(16);
+    for (let i = 0; i < SLOW_FRAME_WINDOW - 1; i += 1) {
+      flushRaf(SLOW_FRAME_MS + 10);
+    }
+
+    mock.render.mockClear();
+    flushRaf(SLOW_FRAME_MS + 10);
+
+    expect(onTierChange).toHaveBeenCalledTimes(1);
+    expect(mock.render).not.toHaveBeenCalled();
+    expect(rafQueue.size).toBe(0);
+  });
+
+  it('guards non-finite tokenIndexHint values when resolving atlas UV rects', () => {
+    const realDef = registry.getFlowerDefinition('sunflower');
+    vi.spyOn(registry, 'getFlowerDefinition').mockReturnValue({
+      ...realDef,
+      generatePoints: () => [
+        {
+          startPos: [0, 0, 0],
+          targetPos: [0, 0, 0],
+          orient: [0, 0, 0, 1],
+          part: 'petal',
+          color: [255, 200, 80],
+          bloomDelay: 0.2,
+          swayWeight: 0.5,
+          scale: 1,
+          tokenIndexHint: Number.NaN,
+        },
+      ],
+    });
+
+    const canvas = document.createElement('canvas');
+    const mock = createMockRenderer();
+    const scene = new FlowerScene(canvas, makeConfig({ reducedMotion: true }), {
+      initialTier: makeTier({ maxInstances: 10 }),
+      rendererFactory: () => mock.renderer,
+    });
+
+    const threeScene = mock.getLastScene()!;
+    const mesh = threeScene.children.find(
+      (obj) => obj instanceof THREE.InstancedMesh,
+    ) as THREE.InstancedMesh;
+    const uvAttr = mesh.geometry.getAttribute('aUvRect') as THREE.InstancedBufferAttribute;
+    for (let i = 0; i < uvAttr.array.length; i += 1) {
+      expect(Number.isFinite(uvAttr.array[i])).toBe(true);
+    }
+    expect(uvAttr.getZ(0)).toBeGreaterThan(0);
+    expect(uvAttr.getW(0)).toBeGreaterThan(0);
+
+    scene.dispose();
   });
 });

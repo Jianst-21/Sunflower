@@ -35,6 +35,8 @@ const CAMERA_FOV_DEGREES = 42;
 const CAMERA_NEAR = 0.1;
 const CAMERA_FAR = 100;
 const MAX_DT_SECONDS = 0.1;
+// Ignore stall outliers (tab blur, OS dialogs, sleep/wake) when evaluating sustained slow frames.
+const MAX_TRACKED_FRAME_MS = 250;
 const ZOOM_STEP = 0.75;
 const FALLBACK_UV_RECT: UvRect = { u: 0, v: 0, w: 1, h: 1 };
 
@@ -272,7 +274,7 @@ export class FlowerScene {
       this.config.reducedMotion !== nextConfig.reducedMotion;
     this.config = nextConfig;
 
-    if (needsRebuild) {
+    if (needsRebuild && !this.contextLost) {
       this.rebuildFlower();
     }
 
@@ -293,9 +295,10 @@ export class FlowerScene {
     }
 
     this.applyUniformsAndCamera(0);
-    if (!this.contextLost) {
-      this.renderFrame();
+    if (this.disposed || this.contextLost) {
+      return;
     }
+    this.renderFrame();
 
     if (this.shouldContinueLoop()) {
       this.ensureLoop();
@@ -442,12 +445,20 @@ export class FlowerScene {
   }
 
   recordFrameDuration(frameMs: number): void {
+    this.trackFrameDuration(frameMs, true);
+  }
+
+  private trackFrameDuration(
+    frameMs: number,
+    renderAfterRebuild: boolean,
+  ): void {
     if (
       this.disposed ||
       !this.playing ||
       this.config.reducedMotion ||
       !Number.isFinite(frameMs) ||
-      frameMs < 0
+      frameMs < 0 ||
+      frameMs > MAX_TRACKED_FRAME_MS
     ) {
       return;
     }
@@ -477,16 +488,18 @@ export class FlowerScene {
     }
 
     this.tier = nextTier;
-    this.renderer.setPixelRatio(this.getEffectiveDpr());
-    if (this.lastWidth > 0 && this.lastHeight > 0) {
-      this.renderer.setSize(this.lastWidth, this.lastHeight, false);
-    }
-
-    this.rebuildFlower();
-    this.rebuildDust();
-    this.applyUniformsAndCamera(0);
     if (!this.contextLost) {
-      this.renderFrame();
+      this.renderer.setPixelRatio(this.getEffectiveDpr());
+      if (this.lastWidth > 0 && this.lastHeight > 0) {
+        this.renderer.setSize(this.lastWidth, this.lastHeight, false);
+      }
+
+      this.rebuildFlower();
+      this.rebuildDust();
+      this.applyUniformsAndCamera(0);
+      if (renderAfterRebuild) {
+        this.renderFrame();
+      }
     }
     this.callbacks.onTierChange?.({ ...nextTier });
   }
@@ -601,7 +614,10 @@ export class FlowerScene {
       rawFrameMs === null ? 0 : clamp(rawFrameMs / 1000, 0, MAX_DT_SECONDS);
 
     if (rawFrameMs !== null && this.playing && !this.config.reducedMotion) {
-      this.recordFrameDuration(rawFrameMs);
+      this.trackFrameDuration(rawFrameMs, false);
+      if (this.disposed || this.hidden || this.contextLost) {
+        return;
+      }
     }
 
     if (this.playing && !this.config.reducedMotion) {
@@ -616,6 +632,9 @@ export class FlowerScene {
         1,
       );
       this.notifyPhaseChange(false);
+      if (this.disposed || this.hidden || this.contextLost) {
+        return;
+      }
     }
 
     this.applyUniformsAndCamera(dtSeconds);
@@ -751,10 +770,11 @@ export class FlowerScene {
       orientations[o4 + 3] = spec.orient[3];
 
       const tokens = partWords[spec.part];
+      const safeTokenHint = Number.isFinite(spec.tokenIndexHint)
+        ? Math.abs(Math.floor(spec.tokenIndexHint))
+        : 0;
       const rawToken =
-        tokens.length > 0
-          ? tokens[Math.abs(Math.floor(spec.tokenIndexHint)) % tokens.length]
-          : '';
+        tokens.length > 0 ? tokens[safeTokenHint % tokens.length] : '';
       const rect = atlas.rects.get(rawToken.trim()) ?? firstRect;
       uvRects[o4] = rect.u;
       uvRects[o4 + 1] = rect.v;
