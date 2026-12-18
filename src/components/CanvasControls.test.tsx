@@ -179,6 +179,32 @@ describe('CanvasToolbar', () => {
     expect(screen.queryByRole('button', { name: 'Exit preview' })).toBeNull();
     expect(screen.getAllByRole('button')).toHaveLength(6);
   });
+
+  it('disables Zoom in, Zoom out, Reset view, and Auto-tour while cameraLocked is true', () => {
+    render(
+      <CanvasToolbar
+        isPlaying={true}
+        autoTour={true}
+        cameraLocked={true}
+        isViewerPreview={false}
+        showPreviewToggle={true}
+        onTogglePlay={vi.fn()}
+        onReplay={vi.fn()}
+        onToggleAutoTour={vi.fn()}
+        onZoomIn={vi.fn()}
+        onZoomOut={vi.fn()}
+        onResetView={vi.fn()}
+        onTogglePreview={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Zoom out' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reset view' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Auto-tour camera' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Pause animation' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Replay bloom' })).toBeEnabled();
+  });
 });
 
 describe('PhaseBar', () => {
@@ -194,8 +220,11 @@ describe('PhaseBar', () => {
       />,
     );
 
-    const bud = screen.getByRole('button', { name: 'Bud' });
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['Stem', 'Bud', 'Bloom', 'Quote']);
+
     const stem = screen.getByRole('button', { name: 'Stem' });
+    const bud = screen.getByRole('button', { name: 'Bud' });
     const bloom = screen.getByRole('button', { name: 'Bloom' });
     const quote = screen.getByRole('button', { name: 'Quote' });
 

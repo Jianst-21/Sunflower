@@ -15,6 +15,10 @@
   cursor: grab;
 }
 
+.canvas[data-locked='true'] {
+  cursor: default;
+}
+
 .canvas[data-dragging='true'] {
   cursor: grabbing;
 }

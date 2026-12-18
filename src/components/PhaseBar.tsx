@@ -9,8 +9,8 @@ export interface PhaseBarProps {
 }
 
 const PHASE_STEPS: ReadonlyArray<{ id: AnimationPhase; label: string }> = [
-  { id: 'bud', label: 'Bud' },
   { id: 'stem', label: 'Stem' },
+  { id: 'bud', label: 'Bud' },
   { id: 'bloom', label: 'Bloom' },
   { id: 'quote', label: 'Quote' },
 ];

@@ -15,6 +15,7 @@ import type {
 } from '../flowers/types';
 import { resolvePartWords } from '../flowers/word-packs';
 import {
+  CAMERA_UNLOCK_PROGRESS,
   CameraRig,
   getPhaseFromProgress,
   getProgressForPhase,
@@ -350,6 +351,10 @@ export class FlowerScene {
     return this.playing;
   }
 
+  isCameraLocked(): boolean {
+    return !this.config.reducedMotion && this.progress < CAMERA_UNLOCK_PROGRESS;
+  }
+
   replay(): void {
     if (this.disposed) {
       return;
@@ -395,8 +400,13 @@ export class FlowerScene {
       return;
     }
 
+    const prevAutoTour = this.cameraRig.getState().autoTour;
     this.progress = clamp(getProgressForPhase(phase), 0, 1);
     this.elapsedSeconds = this.progress * CYCLE_DURATION_SECONDS;
+    if (this.isCameraLocked()) {
+      this.cameraRig.setAutoTour(true);
+      this.syncAutoTour(prevAutoTour);
+    }
     this.applyUniformsAndCamera(0);
     if (!this.contextLost) {
       this.renderFrame();
@@ -410,6 +420,10 @@ export class FlowerScene {
 
   setAutoTour(enabled: boolean): void {
     if (this.disposed) {
+      return;
+    }
+
+    if (this.isCameraLocked() && !enabled) {
       return;
     }
 
@@ -428,7 +442,7 @@ export class FlowerScene {
   }
 
   orbitBy(deltaYaw: number, deltaPitch: number): void {
-    if (this.disposed) {
+    if (this.disposed || this.isCameraLocked()) {
       return;
     }
 
@@ -439,7 +453,7 @@ export class FlowerScene {
   }
 
   zoomBy(deltaDistance: number): void {
-    if (this.disposed) {
+    if (this.disposed || this.isCameraLocked()) {
       return;
     }
 
@@ -458,7 +472,7 @@ export class FlowerScene {
   }
 
   resetView(): void {
-    if (this.disposed) {
+    if (this.disposed || this.isCameraLocked()) {
       return;
     }
 

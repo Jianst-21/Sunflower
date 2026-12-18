@@ -8,11 +8,13 @@ export interface CameraLike {
 export type AnimationPhase = 'bud' | 'stem' | 'bloom' | 'quote';
 
 export const PHASE_THRESHOLDS = {
-  bud: 0,
-  stem: 0.25,
-  bloom: 0.45,
-  quote: 0.85,
+  stem: 0,
+  bud: 0.42,
+  bloom: 0.56,
+  quote: 0.86,
 } as const;
+
+export const CAMERA_UNLOCK_PROGRESS = PHASE_THRESHOLDS.quote;
 
 export const CAMERA_BOUNDS = {
   minPitch: -0.82,
@@ -49,30 +51,30 @@ const MAX_DT_SECONDS = 0.1;
 const SETTLED_EPSILON = 1e-4;
 
 const TOUR_KEYFRAMES: ReadonlyArray<{ progress: number; pose: CameraPose }> = [
-  { progress: 0.0, pose: { yaw: -0.45, pitch: -0.52, distance: 7.4, targetY: -1.15 } },
-  { progress: 0.22, pose: { yaw: -0.1, pitch: -0.66, distance: 4.35, targetY: -1.08 } },
-  { progress: 0.42, pose: { yaw: 0.36, pitch: -0.52, distance: 3.45, targetY: -0.35 } },
-  { progress: 0.6, pose: { yaw: 0.85, pitch: 0.14, distance: 2.75, targetY: 0.62 } },
-  { progress: 0.74, pose: { yaw: 1.25, pitch: 0.6, distance: 4.15, targetY: 0.72 } },
-  { progress: 0.88, pose: { yaw: 0.45, pitch: 0.24, distance: 6.85, targetY: 0.12 } },
+  { progress: 0.0, pose: { yaw: -0.25, pitch: -0.22, distance: 3.15, targetY: -2.15 } },
+  { progress: 0.2, pose: { yaw: 0.22, pitch: -0.18, distance: 3.25, targetY: -1.15 } },
+  { progress: 0.4, pose: { yaw: 0.62, pitch: -0.1, distance: 3.15, targetY: 0.05 } },
+  { progress: 0.55, pose: { yaw: 0.92, pitch: 0.26, distance: 2.85, targetY: 0.78 } },
+  { progress: 0.72, pose: { yaw: 1.32, pitch: 0.48, distance: 4.15, targetY: 0.72 } },
+  { progress: 0.86, pose: { yaw: 0.36, pitch: 0.22, distance: 6.85, targetY: 0.12 } },
   { progress: 1.0, pose: { yaw: 0.22, pitch: 0.18, distance: 7.2, targetY: 0.05 } },
 ];
 
 const CANONICAL_PHASE_PROGRESS: Record<AnimationPhase, number> = {
-  bud: 0.02,
-  stem: 0.26,
-  bloom: 0.5,
+  stem: 0.02,
+  bud: 0.44,
+  bloom: 0.62,
   quote: 0.9,
 };
 
-/** Maps normalized animation progress [0, 1] to the active choreography phase. */
+/** Maps normalized animation progress [0, 1] to the active sequential growth phase. */
 export function getPhaseFromProgress(progress: number): AnimationPhase {
   const p = Number.isFinite(progress) ? progress : 0;
-  if (p < PHASE_THRESHOLDS.stem) {
-    return 'bud';
+  if (p < PHASE_THRESHOLDS.bud) {
+    return 'stem';
   }
   if (p < PHASE_THRESHOLDS.bloom) {
-    return 'stem';
+    return 'bud';
   }
   if (p < PHASE_THRESHOLDS.quote) {
     return 'bloom';

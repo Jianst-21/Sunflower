@@ -40,22 +40,64 @@ void main() {
   float reduced = step(0.5, uReducedMotion);
   float motionScale = 1.0 - reduced;
 
+  float partType = aMeta.x;
   float bloomDelay = clamp(aMeta.y, 0.0, 1.0);
-  float edge0 = bloomDelay * 0.62;
-  float edge1 = max(edge0 + 0.001, min(1.0, edge0 + 0.34));
+  float hNorm = clamp((aTargetPos.y + 2.55) / 3.25, 0.0, 1.0);
+  float radialOut = clamp(length(aTargetPos.xz) / 1.45, 0.0, 1.0);
+
+  // Strict sequential build windows:
+  // Stem/Wrap (2, 4): 0.00 -> 0.42 (strictly bottom to top)
+  // Leaves (3): 0.05 -> 0.48 (sprout outward as stem grows past each node)
+  // Bud/Center (0): 0.41 -> 0.57 (weaves spirally only after stem reaches the top)
+  // Petals (1): 0.55 -> 0.86 (unfurl sequentially inner-to-outer, petal by petal)
+  // Butterfly (5): 0.78 -> 0.89 (arrives last beside the completed bouquet)
+  float edge0 = 0.0;
+  float windowSpan = 0.075;
+
+  if (partType > 1.5 && partType < 2.5) {
+    edge0 = hNorm * 0.34;
+    windowSpan = 0.075;
+  } else if (partType > 3.5 && partType < 4.5) {
+    edge0 = hNorm * 0.34;
+    windowSpan = 0.075;
+  } else if (partType > 2.5 && partType < 3.5) {
+    edge0 = hNorm * 0.30 + 0.05 + radialOut * 0.07;
+    windowSpan = 0.075;
+  } else if (partType < 0.5) {
+    float budSeq = clamp(bloomDelay / 0.22, 0.0, 1.0);
+    edge0 = 0.41 + budSeq * 0.10;
+    windowSpan = 0.06;
+  } else if (partType > 4.5) {
+    float flySeq = clamp((bloomDelay - 0.85) / 0.13, 0.0, 1.0);
+    edge0 = 0.78 + flySeq * 0.05;
+    windowSpan = 0.065;
+  } else {
+    float petalSeq = clamp((bloomDelay - 0.42) / 0.54, 0.0, 1.0);
+    float angSeq = (atan(aTargetPos.z, aTargetPos.x) + PI) / (2.0 * PI);
+    edge0 = 0.55 + petalSeq * 0.22 + angSeq * 0.025;
+    windowSpan = 0.07;
+  }
+
+  float edge1 = max(edge0 + 0.001, min(1.0, edge0 + windowSpan));
   float rawArrival = smoothstep(edge0, edge1, uPhaseProgress);
   float arrival = mix(rawArrival, 1.0, reduced);
+  float eased = 1.0 - pow(1.0 - arrival, 3.0);
 
-  vec3 toTarget = aTargetPos - aStartPos;
-  vec3 basePos = mix(aStartPos, aTargetPos, arrival);
+  // Organic local unfolding origin (words weave out smoothly near the growing tip/bud instead of noisy screen clutter)
+  vec3 tuckedOrigin = vec3(aTargetPos.x * 0.16, aTargetPos.y - 0.34, aTargetPos.z * 0.16);
+  if (partType > 4.5) {
+    tuckedOrigin = aTargetPos + vec3(-0.65, 0.45, -0.35);
+  }
+  vec3 organicOrigin = tuckedOrigin + (aStartPos - aTargetPos) * 0.035;
+  vec3 basePos = mix(organicOrigin, aTargetPos, eased);
 
-  float swirlArc = sin(arrival * PI);
-  float swirlSign = mod(aMeta.x + aMeta.y * 13.7, 2.0) < 1.0 ? 1.0 : -1.0;
-  vec3 radial = vec3(-basePos.z, 0.0, basePos.x);
+  float swirlArc = sin(eased * PI);
+  float swirlSign = mod(partType + bloomDelay * 13.7, 2.0) < 1.0 ? 1.0 : -1.0;
+  vec3 radial = vec3(-aTargetPos.z, 0.0, aTargetPos.x);
   float radialLenSq = dot(radial, radial);
   vec3 swirlDir = radialLenSq > 1e-4 ? radial * inversesqrt(radialLenSq) : vec3(1.0, 0.0, 0.0);
-  float swirlAmp = swirlArc * (0.28 + length(toTarget) * 0.019) * motionScale;
-  vec3 swirlOffset = (swirlDir * swirlSign + vec3(0.0, 0.22, 0.0)) * swirlAmp;
+  float swirlAmp = swirlArc * 0.16 * motionScale;
+  vec3 swirlOffset = (swirlDir * swirlSign + vec3(0.0, 0.08, 0.0)) * swirlAmp;
 
   float swayWeight = aMeta.z;
   float swayPhase = aTargetPos.x * 1.15 + aTargetPos.y * 0.85 + aTargetPos.z * 0.95;
@@ -66,13 +108,13 @@ void main() {
     breezePrimary + breezeSecondary,
     verticalBreath,
     breezeSecondary * 0.85 - breezePrimary * 0.45
-  ) * (swayWeight * arrival * motionScale);
+  ) * (swayWeight * eased * motionScale);
 
   float qLenSq = dot(aOrient, aOrient);
   vec4 safeQuat = qLenSq > 1e-6 ? aOrient * inversesqrt(qLenSq) : vec4(0.0, 0.0, 0.0, 1.0);
 
   float instanceScale = max(0.01, aMeta.w);
-  float arriveScale = mix(0.45, 1.0, arrival);
+  float arriveScale = mix(0.2, 1.0, eased);
   vec3 localCorner = vec3(
     position.xy * vec2(BASE_WIDTH, BASE_HEIGHT) * instanceScale * uQuadScale * arriveScale,
     0.0
@@ -86,7 +128,7 @@ void main() {
   vUv = aUvRect.xy + uv * aUvRect.zw;
   vColor = aColor;
   vArrival = arrival;
-  vPartType = aMeta.x;
+  vPartType = partType;
   vDepthFade = clamp(1.18 - (-mvPosition.z) * 0.055, 0.42, 1.0);
 }
 `;
@@ -101,6 +143,10 @@ varying float vDepthFade;
 varying float vPartType;
 
 void main() {
+  if (vArrival <= 0.005) {
+    discard;
+  }
+
   vec4 texel = texture2D(uAtlas, vUv);
   float glyphAlpha = texel.a;
   if (glyphAlpha < 0.04) {
@@ -116,8 +162,8 @@ void main() {
   vec3 highlightTint = mix(vColor, vec3(1.0, 0.96, 0.88), 0.12 * core * isLuminousPart);
   vec3 rgb = highlightTint * (warmBoost * (0.76 + 0.28 * core)) + vColor * halo * 0.10;
 
-  float arrivalFade = mix(0.28, 1.0, vArrival);
-  float alpha = clamp(glyphAlpha * arrivalFade * vDepthFade * (0.78 + 0.18 * core), 0.0, 0.94);
+  float arrivalFade = smoothstep(0.0, 0.35, vArrival);
+  float alpha = clamp(glyphAlpha * arrivalFade * vDepthFade * (0.80 + 0.16 * core), 0.0, 0.94);
 
   gl_FragColor = vec4(clamp(rgb, 0.0, 1.0), alpha);
 }

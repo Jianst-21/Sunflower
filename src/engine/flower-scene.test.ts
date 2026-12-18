@@ -367,7 +367,7 @@ describe('engine/flower-scene', () => {
     scene.dispose();
   });
 
-  it('stops rAF loop when paused and camera is settled, and wakes on orbitBy with auto-tour yield', () => {
+  it('locks camera orbit/zoom during build and unlocks once bloom completes (quote phase)', () => {
     const canvas = document.createElement('canvas');
     const mock = createMockRenderer();
     const onAutoTourChange = vi.fn();
@@ -378,8 +378,22 @@ describe('engine/flower-scene', () => {
       callbacks: { onAutoTourChange },
     });
 
+    // During initial stem build (progress < 0.86), camera stays locked on build POV.
+    expect(scene.isCameraLocked()).toBe(true);
     scene.setPlaying(false);
-    // Let damped camera settle toward the paused pose.
+    for (let i = 0; i < 160 && rafQueue.size > 0; i += 1) {
+      flushRaf(50);
+    }
+    expect(rafQueue.size).toBe(0);
+
+    scene.orbitBy(0.25, 0.1);
+    scene.zoomBy(-0.8);
+    expect(onAutoTourChange).not.toHaveBeenCalledWith(false);
+    expect(rafQueue.size).toBe(0);
+
+    // Jumping to quote phase (>= 0.86) unlocks manual orbit and zoom.
+    scene.seekPhase('quote');
+    expect(scene.isCameraLocked()).toBe(false);
     for (let i = 0; i < 160 && rafQueue.size > 0; i += 1) {
       flushRaf(50);
     }
@@ -719,19 +733,22 @@ describe('engine/flower-scene', () => {
     onPhaseChange.mockClear();
     scene.replay();
     expect(onAutoTourChange).toHaveBeenCalledWith(true);
-    expect(onPhaseChange).toHaveBeenLastCalledWith('bud', 0, 0);
+    expect(onPhaseChange).toHaveBeenLastCalledWith('stem', 0, 0);
+    expect(scene.isCameraLocked()).toBe(true);
 
     scene.seekPhase('quote');
+    expect(scene.isCameraLocked()).toBe(false);
     onPhaseChange.mockClear();
     scene.updateConfig(makeConfig({ flowerId: 'sunflower', paletteId: 'sunset-amber', reducedMotion: false }));
-    expect(onPhaseChange).not.toHaveBeenCalledWith('bud', 0, 0);
+    expect(onPhaseChange).not.toHaveBeenCalledWith('stem', 0, 0);
 
     onAutoTourChange.mockClear();
     onPhaseChange.mockClear();
     scene.orbitBy(0.3, 0.1);
     scene.updateConfig(makeConfig({ flowerId: 'rose', reducedMotion: false }));
     expect(onAutoTourChange).toHaveBeenCalledWith(true);
-    expect(onPhaseChange).toHaveBeenLastCalledWith('bud', 0, 0);
+    expect(onPhaseChange).toHaveBeenLastCalledWith('stem', 0, 0);
+    expect(scene.isCameraLocked()).toBe(true);
 
     scene.dispose();
   });

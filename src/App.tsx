@@ -11,7 +11,10 @@ import { PhaseBar } from './components/PhaseBar';
 import { SnapshotModal } from './components/SnapshotModal';
 import { StudioPanel } from './components/StudioPanel';
 import { ViewerOverlay } from './components/ViewerOverlay';
-import type { AnimationPhase } from './engine/camera-rig';
+import {
+  CAMERA_UNLOCK_PROGRESS,
+  type AnimationPhase,
+} from './engine/camera-rig';
 import type { SceneConfig } from './engine/flower-scene';
 import { exportFlowerSnapshot } from './engine/snapshot';
 import { getPalettesForFlower } from './flowers/palettes';
@@ -118,7 +121,7 @@ export function App({ initialSearch, sceneFactory }: AppProps) {
   );
 
   const [activePhase, setActivePhase] = useState<AnimationPhase>(
-    reducedMotion ? 'quote' : 'bud',
+    reducedMotion ? 'quote' : 'stem',
   );
   const [progress, setProgress] = useState<number>(reducedMotion ? 1 : 0);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
@@ -187,6 +190,7 @@ export function App({ initialSearch, sceneFactory }: AppProps) {
   );
 
   const showViewerSurface = mode === 'viewer' || isPreviewMode;
+  const cameraLocked = !reducedMotion && progress < CAMERA_UNLOCK_PROGRESS;
 
   const clearShareFeedback = useCallback(() => {
     if (copyTimerRef.current !== null) {
@@ -484,6 +488,7 @@ export function App({ initialSearch, sceneFactory }: AppProps) {
         <FlowerCanvas
           ref={canvasRef}
           config={sceneConfig}
+          cameraLocked={cameraLocked}
           sceneFactory={sceneFactory}
           onPhaseChange={handlePhaseChange}
           onPlayingChange={setIsPlaying}
@@ -497,6 +502,7 @@ export function App({ initialSearch, sceneFactory }: AppProps) {
             isPlaying={isPlaying}
             autoTour={autoTour}
             reducedMotion={reducedMotion}
+            cameraLocked={cameraLocked}
             isViewerPreview={isPreviewMode}
             showPreviewToggle={mode === 'studio'}
             onTogglePlay={handleTogglePlay}

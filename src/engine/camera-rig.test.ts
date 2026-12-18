@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   CAMERA_BOUNDS,
+  CAMERA_UNLOCK_PROGRESS,
   CameraRig,
   DEFAULT_CAMERA_VIEW,
   PHASE_THRESHOLDS,
@@ -29,41 +30,42 @@ function makeMockCamera(): {
 
 describe('engine/camera-rig', () => {
   describe('phase helpers', () => {
-    it('maps progress thresholds to the 4 animation phases', () => {
+    it('maps progress thresholds to the 4 sequential growth phases (stem -> bud -> bloom -> quote)', () => {
       expect(PHASE_THRESHOLDS).toEqual({
-        bud: 0,
-        stem: 0.25,
-        bloom: 0.45,
-        quote: 0.85,
+        stem: 0,
+        bud: 0.42,
+        bloom: 0.56,
+        quote: 0.86,
       });
+      expect(CAMERA_UNLOCK_PROGRESS).toBe(0.86);
 
-      expect(getPhaseFromProgress(0)).toBe('bud');
-      expect(getPhaseFromProgress(0.1)).toBe('bud');
-      expect(getPhaseFromProgress(0.249)).toBe('bud');
-      expect(getPhaseFromProgress(0.25)).toBe('stem');
-      expect(getPhaseFromProgress(0.3)).toBe('stem');
-      expect(getPhaseFromProgress(0.449)).toBe('stem');
-      expect(getPhaseFromProgress(0.45)).toBe('bloom');
-      expect(getPhaseFromProgress(0.6)).toBe('bloom');
-      expect(getPhaseFromProgress(0.849)).toBe('bloom');
-      expect(getPhaseFromProgress(0.85)).toBe('quote');
+      expect(getPhaseFromProgress(0)).toBe('stem');
+      expect(getPhaseFromProgress(0.2)).toBe('stem');
+      expect(getPhaseFromProgress(0.419)).toBe('stem');
+      expect(getPhaseFromProgress(0.42)).toBe('bud');
+      expect(getPhaseFromProgress(0.5)).toBe('bud');
+      expect(getPhaseFromProgress(0.559)).toBe('bud');
+      expect(getPhaseFromProgress(0.56)).toBe('bloom');
+      expect(getPhaseFromProgress(0.72)).toBe('bloom');
+      expect(getPhaseFromProgress(0.859)).toBe('bloom');
+      expect(getPhaseFromProgress(0.86)).toBe('quote');
       expect(getPhaseFromProgress(0.9)).toBe('quote');
       expect(getPhaseFromProgress(1.0)).toBe('quote');
     });
 
     it('guards out-of-range and NaN progress values safely', () => {
-      expect(getPhaseFromProgress(-0.5)).toBe('bud');
-      expect(getPhaseFromProgress(Number.NaN)).toBe('bud');
+      expect(getPhaseFromProgress(-0.5)).toBe('stem');
+      expect(getPhaseFromProgress(Number.NaN)).toBe('stem');
       expect(getPhaseFromProgress(1.5)).toBe('quote');
     });
 
     it('maps each phase back to a canonical progress value inside that phase', () => {
-      expect(getProgressForPhase('bud')).toBe(0.02);
-      expect(getProgressForPhase('stem')).toBe(0.26);
-      expect(getProgressForPhase('bloom')).toBe(0.5);
+      expect(getProgressForPhase('stem')).toBe(0.02);
+      expect(getProgressForPhase('bud')).toBe(0.44);
+      expect(getProgressForPhase('bloom')).toBe(0.62);
       expect(getProgressForPhase('quote')).toBe(0.9);
 
-      const phases: AnimationPhase[] = ['bud', 'stem', 'bloom', 'quote'];
+      const phases: AnimationPhase[] = ['stem', 'bud', 'bloom', 'quote'];
       for (const phase of phases) {
         expect(getPhaseFromProgress(getProgressForPhase(phase))).toBe(phase);
       }
@@ -251,12 +253,12 @@ describe('engine/camera-rig', () => {
       expect(spikeStep).toEqual(expected);
     });
 
-    it('starts directly at the low bottom-up POV when initialAutoTour is true and supports snapToTourStart()', () => {
+    it('starts locked at the base of the stem when initialAutoTour is true and supports snapToTourStart()', () => {
       const rig = new CameraRig(true);
       const start = rig.getState();
       expect(start.autoTour).toBe(true);
-      expect(start.pitch).toBeLessThan(-0.4);
-      expect(start.targetY).toBeLessThan(-0.8);
+      expect(start.targetY).toBeLessThan(-1.8);
+      expect(start.distance).toBeLessThan(3.8);
 
       rig.orbitBy(0.8, 0.7);
       rig.update(0.05, 0.7);
@@ -265,12 +267,12 @@ describe('engine/camera-rig', () => {
       rig.snapToTourStart();
       const snapped = rig.getState();
       expect(snapped.autoTour).toBe(true);
-      expect(snapped.pitch).toBeLessThan(-0.4);
-      expect(snapped.targetY).toBeLessThan(-0.8);
+      expect(snapped.targetY).toBeLessThan(-1.8);
+      expect(snapped.distance).toBeLessThan(3.8);
       expect(rig.isSettled()).toBe(true);
     });
 
-    it('guides the 4-phase Auto-Tour from a low bottom-up stem POV upward through petals to a full-flower settle', () => {
+    it('tracks the sequential build height strictly upward (stem base -> mid stem -> bud -> petals -> pullback)', () => {
       const settleAt = (progress: number) => {
         const rig = new CameraRig(true);
         for (let i = 0; i < 160; i += 1) {
@@ -279,26 +281,22 @@ describe('engine/camera-rig', () => {
         return rig.getState();
       };
 
-      const bud = settleAt(0.04);
-      expect(bud.pitch).toBeLessThan(-0.4);
-      expect(bud.targetY).toBeLessThan(-0.8);
-      expect(bud.distance).toBeGreaterThan(6.0);
-
-      const stemLowPov = settleAt(0.35);
-      expect(stemLowPov.pitch).toBeLessThan(-0.5);
-      expect(stemLowPov.distance).toBeLessThan(4.5);
-      expect(stemLowPov.targetY).toBeLessThan(-0.4);
-
-      const bloomFlyThrough = settleAt(0.6);
-      expect(bloomFlyThrough.distance).toBeLessThan(3.4);
-      expect(bloomFlyThrough.targetY).toBeGreaterThan(0.35);
-      expect(bloomFlyThrough.targetY).toBeGreaterThan(stemLowPov.targetY);
-
-      const bloomCrown = settleAt(0.74);
-      expect(bloomCrown.pitch).toBeGreaterThan(0.45);
-      expect(bloomCrown.targetY).toBeGreaterThan(0.5);
-
+      const stemBase = settleAt(0.0);
+      const stemMid = settleAt(0.22);
+      const stemTop = settleAt(0.4);
+      const budCore = settleAt(0.55);
+      const bloomPetals = settleAt(0.72);
       const quote = settleAt(1.0);
+
+      expect(stemBase.targetY).toBeLessThan(-1.8);
+      expect(stemBase.distance).toBeLessThan(3.8);
+      expect(stemMid.targetY).toBeGreaterThan(stemBase.targetY);
+      expect(stemTop.targetY).toBeGreaterThan(stemMid.targetY);
+      expect(budCore.targetY).toBeGreaterThan(stemTop.targetY);
+      expect(budCore.distance).toBeLessThan(3.4);
+      expect(bloomPetals.pitch).toBeGreaterThan(0.35);
+      expect(bloomPetals.distance).toBeGreaterThan(budCore.distance);
+
       expect(quote.distance).toBeCloseTo(7.2, 1);
       expect(quote.pitch).toBeCloseTo(0.18, 1);
       expect(quote.targetY).toBeCloseTo(0.05, 2);

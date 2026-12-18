@@ -36,6 +36,7 @@ export interface FlowerCanvasHandle {
 
 export interface FlowerCanvasProps {
   config: SceneConfig;
+  cameraLocked?: boolean;
   sceneFactory?: (
     canvas: HTMLCanvasElement,
     config: SceneConfig,
@@ -104,6 +105,7 @@ export const FlowerCanvas = forwardRef<FlowerCanvasHandle, FlowerCanvasProps>(
   function FlowerCanvas(
     {
       config,
+      cameraLocked = false,
       sceneFactory,
       onPhaseChange,
       onPlayingChange,
@@ -421,7 +423,8 @@ export const FlowerCanvas = forwardRef<FlowerCanvasHandle, FlowerCanvasProps>(
               className={styles.canvas}
               role="img"
               aria-label={ariaLabel}
-              data-dragging={isDragging ? 'true' : 'false'}
+              data-locked={cameraLocked ? 'true' : 'false'}
+              data-dragging={!cameraLocked && isDragging ? 'true' : 'false'}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={releasePointer}

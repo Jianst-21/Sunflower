@@ -4,6 +4,7 @@ export interface CanvasToolbarProps {
   isPlaying: boolean;
   autoTour: boolean;
   reducedMotion?: boolean;
+  cameraLocked?: boolean;
   isViewerPreview: boolean;
   showPreviewToggle: boolean;
   onTogglePlay: () => void;
@@ -30,6 +31,7 @@ export function CanvasToolbar({
   isPlaying,
   autoTour,
   reducedMotion = false,
+  cameraLocked = false,
   isViewerPreview,
   showPreviewToggle,
   onTogglePlay,
@@ -44,6 +46,7 @@ export function CanvasToolbar({
   const effectiveAutoTour = reducedMotion ? false : autoTour;
   const playLabel = effectivePlaying ? 'Pause animation' : 'Play animation';
   const previewLabel = isViewerPreview ? 'Exit preview' : 'Preview recipient';
+  const lockHint = 'Unlocks after bloom finishes';
 
   return (
     <div
@@ -90,7 +93,8 @@ export function CanvasToolbar({
           type="button"
           className={styles.toolbarButton}
           aria-label="Reset view"
-          title="Reset view"
+          title={cameraLocked ? lockHint : 'Reset view'}
+          disabled={cameraLocked}
           onClick={onResetView}
         >
           <svg {...ICON_PROPS}>
@@ -114,8 +118,8 @@ export function CanvasToolbar({
           className={styles.toolbarButton}
           aria-label="Auto-tour camera"
           aria-pressed={effectiveAutoTour}
-          title="Auto-tour camera"
-          disabled={reducedMotion}
+          title={cameraLocked ? lockHint : 'Auto-tour camera'}
+          disabled={reducedMotion || cameraLocked}
           onClick={onToggleAutoTour}
         >
           <svg {...ICON_PROPS}>
@@ -134,7 +138,8 @@ export function CanvasToolbar({
           type="button"
           className={`${styles.toolbarButton} ${styles.desktopZoomControl}`}
           aria-label="Zoom in"
-          title="Zoom in"
+          title={cameraLocked ? lockHint : 'Zoom in'}
+          disabled={cameraLocked}
           onClick={onZoomIn}
         >
           <svg {...ICON_PROPS}>
@@ -147,7 +152,8 @@ export function CanvasToolbar({
           type="button"
           className={`${styles.toolbarButton} ${styles.desktopZoomControl}`}
           aria-label="Zoom out"
-          title="Zoom out"
+          title={cameraLocked ? lockHint : 'Zoom out'}
+          disabled={cameraLocked}
           onClick={onZoomOut}
         >
           <svg {...ICON_PROPS}>
