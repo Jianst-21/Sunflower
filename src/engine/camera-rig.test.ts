@@ -116,7 +116,7 @@ describe('engine/camera-rig', () => {
       }
       const before = rig.getState();
       expect(before.autoTour).toBe(true);
-      expect(before.distance).toBeLessThan(5);
+      expect(before.distance).toBeLessThan(4.5);
 
       const deltaYaw = 0.25;
       const deltaPitch = -0.12;
@@ -251,26 +251,52 @@ describe('engine/camera-rig', () => {
       expect(spikeStep).toEqual(expected);
     });
 
-    it('guides the 4-phase Auto-Tour across bud, stem, bloom, and quote viewpoints', () => {
+    it('starts directly at the low bottom-up POV when initialAutoTour is true and supports snapToTourStart()', () => {
+      const rig = new CameraRig(true);
+      const start = rig.getState();
+      expect(start.autoTour).toBe(true);
+      expect(start.pitch).toBeLessThan(-0.4);
+      expect(start.targetY).toBeLessThan(-0.8);
+
+      rig.orbitBy(0.8, 0.7);
+      rig.update(0.05, 0.7);
+      expect(rig.getState().autoTour).toBe(false);
+
+      rig.snapToTourStart();
+      const snapped = rig.getState();
+      expect(snapped.autoTour).toBe(true);
+      expect(snapped.pitch).toBeLessThan(-0.4);
+      expect(snapped.targetY).toBeLessThan(-0.8);
+      expect(rig.isSettled()).toBe(true);
+    });
+
+    it('guides the 4-phase Auto-Tour from a low bottom-up stem POV upward through petals to a full-flower settle', () => {
       const settleAt = (progress: number) => {
         const rig = new CameraRig(true);
-        for (let i = 0; i < 120; i += 1) {
+        for (let i = 0; i < 160; i += 1) {
           rig.update(0.05, progress);
         }
         return rig.getState();
       };
 
-      const bud = settleAt(0.05);
-      expect(bud.distance).toBeGreaterThan(6.8);
+      const bud = settleAt(0.04);
+      expect(bud.pitch).toBeLessThan(-0.4);
+      expect(bud.targetY).toBeLessThan(-0.8);
+      expect(bud.distance).toBeGreaterThan(6.0);
 
-      const stem = settleAt(0.45);
-      expect(stem.pitch).toBeLessThan(0);
-      expect(stem.targetY).toBeLessThan(-0.3);
+      const stemLowPov = settleAt(0.35);
+      expect(stemLowPov.pitch).toBeLessThan(-0.5);
+      expect(stemLowPov.distance).toBeLessThan(4.5);
+      expect(stemLowPov.targetY).toBeLessThan(-0.4);
 
-      const bloomClose = settleAt(0.65);
-      expect(bloomClose.distance).toBeLessThan(4.3);
-      expect(bloomClose.pitch).toBeGreaterThan(0.35);
-      expect(bloomClose.targetY).toBeGreaterThan(0.3);
+      const bloomFlyThrough = settleAt(0.6);
+      expect(bloomFlyThrough.distance).toBeLessThan(3.4);
+      expect(bloomFlyThrough.targetY).toBeGreaterThan(0.35);
+      expect(bloomFlyThrough.targetY).toBeGreaterThan(stemLowPov.targetY);
+
+      const bloomCrown = settleAt(0.74);
+      expect(bloomCrown.pitch).toBeGreaterThan(0.45);
+      expect(bloomCrown.targetY).toBeGreaterThan(0.5);
 
       const quote = settleAt(1.0);
       expect(quote.distance).toBeCloseTo(7.2, 1);

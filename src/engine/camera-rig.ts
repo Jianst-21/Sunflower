@@ -15,9 +15,9 @@ export const PHASE_THRESHOLDS = {
 } as const;
 
 export const CAMERA_BOUNDS = {
-  minPitch: -0.58,
+  minPitch: -0.82,
   maxPitch: 1.15,
-  minDistance: 2.3,
+  minDistance: 2.0,
   maxDistance: 10.5,
 } as const;
 
@@ -43,16 +43,18 @@ interface CameraPose {
   targetY: number;
 }
 
-const CAMERA_DAMPING = 8;
+const AUTO_TOUR_DAMPING = 4.2;
+const MANUAL_DAMPING = 8.5;
 const MAX_DT_SECONDS = 0.1;
 const SETTLED_EPSILON = 1e-4;
 
 const TOUR_KEYFRAMES: ReadonlyArray<{ progress: number; pose: CameraPose }> = [
-  { progress: 0.0, pose: { yaw: -0.28, pitch: 0.24, distance: 7.4, targetY: -0.1 } },
-  { progress: 0.25, pose: { yaw: 0.08, pitch: 0.18, distance: 7.1, targetY: -0.2 } },
-  { progress: 0.45, pose: { yaw: 0.52, pitch: -0.18, distance: 5.8, targetY: -0.6 } },
-  { progress: 0.65, pose: { yaw: 0.82, pitch: 0.48, distance: 3.8, targetY: 0.55 } },
-  { progress: 0.85, pose: { yaw: 0.16, pitch: 0.2, distance: 7.0, targetY: 0.05 } },
+  { progress: 0.0, pose: { yaw: -0.45, pitch: -0.52, distance: 7.4, targetY: -1.15 } },
+  { progress: 0.22, pose: { yaw: -0.1, pitch: -0.66, distance: 4.35, targetY: -1.08 } },
+  { progress: 0.42, pose: { yaw: 0.36, pitch: -0.52, distance: 3.45, targetY: -0.35 } },
+  { progress: 0.6, pose: { yaw: 0.85, pitch: 0.14, distance: 2.75, targetY: 0.62 } },
+  { progress: 0.74, pose: { yaw: 1.25, pitch: 0.6, distance: 4.15, targetY: 0.72 } },
+  { progress: 0.88, pose: { yaw: 0.45, pitch: 0.24, distance: 6.85, targetY: 0.12 } },
   { progress: 1.0, pose: { yaw: 0.22, pitch: 0.18, distance: 7.2, targetY: 0.05 } },
 ];
 
@@ -119,6 +121,9 @@ export class CameraRig {
 
   constructor(initialAutoTour = true) {
     this.autoTour = initialAutoTour;
+    if (initialAutoTour) {
+      this.snapToTourStart();
+    }
   }
 
   private releaseAutoTour(): void {
@@ -183,6 +188,19 @@ export class CameraRig {
     this.targetTargetY = DEFAULT_CAMERA_VIEW.targetY;
   }
 
+  snapToTourStart(): void {
+    const startPose = TOUR_KEYFRAMES[0].pose;
+    this.autoTour = true;
+    this.yaw = startPose.yaw;
+    this.pitch = startPose.pitch;
+    this.distance = startPose.distance;
+    this.targetY = startPose.targetY;
+    this.targetYaw = startPose.yaw;
+    this.targetPitch = startPose.pitch;
+    this.targetDistance = startPose.distance;
+    this.targetTargetY = startPose.targetY;
+  }
+
   update(dtSeconds: number, progress: number, camera?: CameraLike): CameraRigState {
     const dt = Number.isFinite(dtSeconds) ? clamp(dtSeconds, 0, MAX_DT_SECONDS) : 0;
 
@@ -199,7 +217,8 @@ export class CameraRig {
     }
 
     if (dt > 0) {
-      const alpha = 1 - Math.exp(-CAMERA_DAMPING * dt);
+      const damping = this.autoTour ? AUTO_TOUR_DAMPING : MANUAL_DAMPING;
+      const alpha = 1 - Math.exp(-damping * dt);
       this.yaw = lerp(this.yaw, this.targetYaw, alpha);
       this.pitch = clamp(
         lerp(this.pitch, this.targetPitch, alpha),

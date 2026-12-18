@@ -26,7 +26,7 @@ import {
 } from './shaders';
 import { buildWordAtlas, type UvRect, type WordAtlasData } from './word-atlas';
 
-export const CYCLE_DURATION_SECONDS = 16;
+export const CYCLE_DURATION_SECONDS = 20;
 export const SLOW_FRAME_MS = 42;
 export const SLOW_FRAME_WINDOW = 45;
 
@@ -270,9 +270,12 @@ export class FlowerScene {
     }
 
     const nextConfig = cloneConfig(next);
+    const flowerChanged = this.config.flowerId !== nextConfig.flowerId;
     const needsRebuild = configRequiresRebuild(this.config, nextConfig);
     const reducedChanged =
       this.config.reducedMotion !== nextConfig.reducedMotion;
+    const prevPlaying = this.playing;
+    const prevAutoTour = this.cameraRig.getState().autoTour;
     this.config = nextConfig;
 
     if (needsRebuild && !this.contextLost) {
@@ -287,8 +290,6 @@ export class FlowerScene {
     }
 
     if (reducedChanged && this.config.reducedMotion) {
-      const prevPlaying = this.playing;
-      const prevAutoTour = this.cameraRig.getState().autoTour;
       this.playing = false;
       this.progress = 1;
       this.elapsedSeconds = CYCLE_DURATION_SECONDS;
@@ -297,6 +298,18 @@ export class FlowerScene {
       this.notifyPhaseChange(true);
       if (prevPlaying !== this.playing) {
         this.callbacks.onPlayingChange?.(false);
+      }
+      this.syncAutoTour(prevAutoTour);
+    } else if (flowerChanged && !this.config.reducedMotion) {
+      this.frameDurations = [];
+      this.lastTimestamp = null;
+      this.elapsedSeconds = 0;
+      this.progress = 0;
+      this.playing = true;
+      this.cameraRig.snapToTourStart();
+      this.notifyPhaseChange(true);
+      if (prevPlaying !== this.playing) {
+        this.callbacks.onPlayingChange?.(true);
       }
       this.syncAutoTour(prevAutoTour);
     }
@@ -357,6 +370,7 @@ export class FlowerScene {
       this.elapsedSeconds = 0;
       this.progress = 0;
       this.playing = true;
+      this.cameraRig.snapToTourStart();
     }
 
     this.applyUniformsAndCamera(0);
@@ -366,10 +380,10 @@ export class FlowerScene {
     this.notifyPhaseChange(true);
     if (this.config.reducedMotion) {
       this.callbacks.onPlayingChange?.(false);
-      this.syncAutoTour(prevAutoTour);
     } else if (prevPlaying !== this.playing) {
       this.callbacks.onPlayingChange?.(this.playing);
     }
+    this.syncAutoTour(prevAutoTour);
 
     if (this.shouldContinueLoop()) {
       this.ensureLoop();

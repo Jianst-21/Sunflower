@@ -698,4 +698,41 @@ describe('engine/flower-scene', () => {
 
     scene.dispose();
   });
+
+  it('replays from progress 0 with Auto-Tour re-engaged on replay() and flower switch', () => {
+    const canvas = document.createElement('canvas');
+    const mock = createMockRenderer();
+    const onAutoTourChange = vi.fn();
+    const onPhaseChange = vi.fn();
+
+    const scene = new FlowerScene(canvas, makeConfig({ flowerId: 'sunflower', reducedMotion: false }), {
+      initialTier: makeTier({ maxInstances: 120 }),
+      rendererFactory: () => mock.renderer,
+      callbacks: { onAutoTourChange, onPhaseChange },
+    });
+
+    scene.seekPhase('quote');
+    scene.orbitBy(0.4, 0.2);
+    expect(onAutoTourChange).toHaveBeenLastCalledWith(false);
+
+    onAutoTourChange.mockClear();
+    onPhaseChange.mockClear();
+    scene.replay();
+    expect(onAutoTourChange).toHaveBeenCalledWith(true);
+    expect(onPhaseChange).toHaveBeenLastCalledWith('bud', 0, 0);
+
+    scene.seekPhase('quote');
+    onPhaseChange.mockClear();
+    scene.updateConfig(makeConfig({ flowerId: 'sunflower', paletteId: 'sunset-amber', reducedMotion: false }));
+    expect(onPhaseChange).not.toHaveBeenCalledWith('bud', 0, 0);
+
+    onAutoTourChange.mockClear();
+    onPhaseChange.mockClear();
+    scene.orbitBy(0.3, 0.1);
+    scene.updateConfig(makeConfig({ flowerId: 'rose', reducedMotion: false }));
+    expect(onAutoTourChange).toHaveBeenCalledWith(true);
+    expect(onPhaseChange).toHaveBeenLastCalledWith('bud', 0, 0);
+
+    scene.dispose();
+  });
 });
