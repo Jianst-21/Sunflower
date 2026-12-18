@@ -218,6 +218,11 @@ describe('PhaseBar', () => {
     ]);
 
     expect(screen.getByText('00:08')).toBeInTheDocument();
+    const timer = screen.getByText('00:08').closest('time');
+    expect(timer).not.toBeNull();
+    expect(timer).not.toHaveAttribute('aria-label');
+    expect(timer).toHaveAttribute('datetime', 'PT8S');
+    expect(timer).toHaveTextContent('Elapsed time 00:08');
   });
 
   it('clamps elapsed display safely and drives progress via transform scaleX', () => {
@@ -230,7 +235,10 @@ describe('PhaseBar', () => {
       />,
     );
 
-    expect(screen.getByText('00:16')).toBeInTheDocument();
+    const timerText = screen.getByText('00:16');
+    expect(timerText).toBeInTheDocument();
+    expect(timerText.closest('time')).toHaveAttribute('datetime', 'PT16S');
+    expect(timerText.closest('time')).not.toHaveAttribute('aria-label');
     const fill = container.querySelector('[data-testid="phase-progress-fill"]');
     expect(fill).not.toBeNull();
     expect(fill).toHaveStyle({ transform: 'scaleX(1)' });
@@ -271,6 +279,10 @@ describe('CodeTicker', () => {
 
     const region = screen.getByRole('region', { name: 'Sunflower procedural code' });
     expect(region).toBeInTheDocument();
+    const scrollRegion = screen.getByRole('region', {
+      name: 'Sunflower procedural code lines',
+    });
+    expect(scrollRegion).toHaveAttribute('tabindex', '0');
     expect(region.querySelectorAll('li')).toHaveLength(2);
     expect(screen.getByText(lines[0])).toBeInTheDocument();
     expect(screen.getByText(lines[1])).toBeInTheDocument();
@@ -329,8 +341,18 @@ describe('FlowerCanvas', () => {
 
     capturedOptions?.callbacks?.onPhaseChange?.('stem', 0.3, 4.8);
     capturedOptions?.callbacks?.onAutoTourChange?.(false);
+    const mockTier = {
+      tier: 'medium' as const,
+      maxInstances: 6000,
+      dustCount: 80,
+      dprCap: 1.5,
+      quadScale: 1.35,
+      atlasSize: 1024,
+    };
+    capturedOptions?.callbacks?.onTierChange?.(mockTier);
     expect(onPhaseChange).toHaveBeenCalledWith('stem', 0.3, 4.8);
     expect(onAutoTourChange).toHaveBeenCalledWith(false);
+    expect(onTierChange).toHaveBeenCalledWith(mockTier);
 
     ref.current?.setPlaying(false);
     ref.current?.replay();
@@ -371,6 +393,14 @@ describe('FlowerCanvas', () => {
     fireEvent.pointerDown(canvas, { pointerId: 4, button: 2, pointerType: 'mouse', clientX: 10, clientY: 10 });
     fireEvent.pointerMove(canvas, { pointerId: 4, clientX: 50, clientY: 50 });
     fireEvent.pointerUp(canvas, { pointerId: 4 });
+    expect(mockScene.orbitBy).toHaveBeenCalledTimes(1);
+
+    fireEvent.pointerDown(canvas, { pointerId: 5, button: 0, pointerType: 'mouse', clientX: 50, clientY: 50 });
+    fireEvent(
+      canvas,
+      new TestPointerEvent('lostpointercapture', { pointerId: 5, pointerType: 'mouse', bubbles: true }),
+    );
+    fireEvent.pointerMove(canvas, { pointerId: 5, clientX: 90, clientY: 90 });
     expect(mockScene.orbitBy).toHaveBeenCalledTimes(1);
 
     rerender(

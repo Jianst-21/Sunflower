@@ -419,6 +419,7 @@ export const FlowerCanvas = forwardRef<FlowerCanvasHandle, FlowerCanvasProps>(
               onPointerMove={handlePointerMove}
               onPointerUp={releasePointer}
               onPointerCancel={releasePointer}
+              onLostPointerCapture={releasePointer}
             />
             {isLoading ? (
               <div

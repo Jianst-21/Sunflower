@@ -15,9 +15,12 @@ const PHASE_STEPS: ReadonlyArray<{ id: AnimationPhase; label: string }> = [
   { id: 'quote', label: 'Quote' },
 ];
 
-function formatElapsedTime(seconds: number): string {
+function getTotalSeconds(seconds: number): number {
   const safeSeconds = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
-  const totalSeconds = Math.floor(safeSeconds);
+  return Math.floor(safeSeconds);
+}
+
+function formatElapsedTime(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const remainder = totalSeconds % 60;
   return `${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`;
@@ -32,6 +35,7 @@ export function PhaseBar({
   const safeProgress = Number.isFinite(progress)
     ? Math.min(1, Math.max(0, progress))
     : 0;
+  const totalSeconds = getTotalSeconds(elapsedSeconds);
 
   return (
     <nav className={styles.phaseBar} aria-label="Animation phases">
@@ -70,9 +74,10 @@ export function PhaseBar({
 
         <time
           className={styles.phaseTimer}
-          aria-label="Elapsed time"
+          dateTime={`PT${totalSeconds}S`}
         >
-          {formatElapsedTime(elapsedSeconds)}
+          <span className={styles.srOnly}>Elapsed time </span>
+          {formatElapsedTime(totalSeconds)}
         </time>
       </div>
     </nav>

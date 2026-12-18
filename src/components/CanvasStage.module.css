@@ -285,10 +285,24 @@
   color: var(--text-muted);
 }
 
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 .codeScroll {
   max-height: 156px;
   overflow: auto;
   padding: var(--space-2) var(--space-3);
+  border-bottom-left-radius: var(--radius-md);
+  border-bottom-right-radius: var(--radius-md);
   scrollbar-width: thin;
   scrollbar-color: var(--border-subtle) transparent;
 }
@@ -327,7 +341,7 @@
   font-size: 0.75rem;
 }
 
-@media (min-width: 390px) {
+@media (min-width: 440px) {
   .toolbar {
     flex-wrap: nowrap;
   }

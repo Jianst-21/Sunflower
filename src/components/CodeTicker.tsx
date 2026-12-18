@@ -49,7 +49,12 @@ export function CodeTicker({
         </span>
       </div>
 
-      <div className={styles.codeScroll}>
+      <div
+        className={styles.codeScroll}
+        tabIndex={0}
+        role="region"
+        aria-label={`${flowerName} procedural code lines`}
+      >
         {shownLines.length === 0 ? (
           <p className={styles.codeEmpty}>No procedural lines available.</p>
         ) : (
