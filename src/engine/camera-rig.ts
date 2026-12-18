@@ -12,8 +12,8 @@ export type AnimationPhase = 'stem' | 'bud' | 'bloom' | 'quote';
 
 export const PHASE_THRESHOLDS = {
   stem: 0,
-  bud: 0.42,
-  bloom: 0.56,
+  bud: 0.34,
+  bloom: 0.52,
   quote: 0.86,
 } as const;
 
@@ -21,7 +21,7 @@ export const CAMERA_UNLOCK_PROGRESS = PHASE_THRESHOLDS.quote;
 
 export const CAMERA_BOUNDS = {
   minPitch: -0.82,
-  maxPitch: 1.15,
+  maxPitch: 1.32,
   minDistance: 2.0,
   maxDistance: 10.5,
 } as const;
@@ -66,37 +66,37 @@ const SETTLED_EPSILON = 1e-4;
 
 /**
  * Unbroken 360-degree cinema crane path sampled via a C1-continuous Catmull-Rom spline:
- * stem base -> sweeping past leaves -> upward macro gaze into bud -> petal fly-through
- * -> cresting over blooming crown -> graceful pullback leveling into full-flower portrait.
+ * stem base -> sweeping past leaves -> rising OVER the closed bud into high top-down POV
+ * -> orbiting directly ABOVE as petals physically bloom (mekar) open -> hero pullback & settle.
  */
 const TOUR_KEYFRAMES: ReadonlyArray<{ progress: number; pose: CameraPose }> = [
   {
     progress: 0.0,
-    pose: { yaw: -0.55, pitch: -0.34, distance: 3.1, targetX: 0.08, targetY: -2.15, targetZ: 0.04, roll: -0.07, fov: 50 },
+    pose: { yaw: -0.55, pitch: -0.28, distance: 3.1, targetX: 0.06, targetY: -2.15, targetZ: 0.04, roll: -0.06, fov: 48 },
   },
   {
     progress: 0.18,
-    pose: { yaw: 0.28, pitch: -0.44, distance: 2.95, targetX: 0.24, targetY: -1.32, targetZ: -0.08, roll: 0.09, fov: 51 },
+    pose: { yaw: 0.3, pitch: -0.38, distance: 2.95, targetX: 0.22, targetY: -1.15, targetZ: -0.08, roll: 0.08, fov: 49 },
   },
   {
-    progress: 0.36,
-    pose: { yaw: 1.18, pitch: -0.54, distance: 2.85, targetX: -0.18, targetY: -0.22, targetZ: 0.14, roll: -0.11, fov: 52 },
+    progress: 0.34,
+    pose: { yaw: 1.25, pitch: 0.15, distance: 3.05, targetX: -0.14, targetY: 0.18, targetZ: 0.1, roll: -0.08, fov: 48 },
   },
   {
     progress: 0.5,
-    pose: { yaw: 2.08, pitch: 0.12, distance: 2.55, targetX: 0.06, targetY: 0.72, targetZ: -0.05, roll: 0.08, fov: 49 },
+    pose: { yaw: 2.25, pitch: 1.08, distance: 3.45, targetX: 0.04, targetY: 0.82, targetZ: -0.04, roll: 0.06, fov: 46 },
   },
   {
-    progress: 0.66,
-    pose: { yaw: 3.05, pitch: 0.34, distance: 2.65, targetX: -0.14, targetY: 0.82, targetZ: 0.1, roll: -0.12, fov: 48 },
+    progress: 0.68,
+    pose: { yaw: 3.55, pitch: 1.12, distance: 4.35, targetX: -0.05, targetY: 0.78, targetZ: 0.04, roll: -0.05, fov: 46 },
   },
   {
-    progress: 0.78,
-    pose: { yaw: 4.22, pitch: 0.56, distance: 4.25, targetX: 0.04, targetY: 0.65, targetZ: 0.0, roll: 0.05, fov: 46 },
+    progress: 0.8,
+    pose: { yaw: 4.75, pitch: 0.72, distance: 5.45, targetX: 0.02, targetY: 0.45, targetZ: 0.0, roll: 0.03, fov: 44 },
   },
   {
     progress: 0.9,
-    pose: { yaw: 5.78, pitch: 0.24, distance: 6.75, targetX: 0.0, targetY: 0.12, targetZ: 0.0, roll: 0.0, fov: 43 },
+    pose: { yaw: 5.85, pitch: 0.26, distance: 6.75, targetX: 0.0, targetY: 0.12, targetZ: 0.0, roll: 0.0, fov: 43 },
   },
   {
     progress: 1.0,

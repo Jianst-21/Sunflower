@@ -17,8 +17,8 @@ export interface WordAtlasData {
 }
 
 const FALLBACK_WORD = 'bloom';
-// Landscape cell aspect matches the base word quad so text renders without stretching.
-const TARGET_WORD_ASPECT = 2.6;
+// Wide landscape cell aspect matches BASE_WIDTH / BASE_HEIGHT (~3.75:1) so phrases stay crisp and un-squashed.
+const TARGET_WORD_ASPECT = 3.8;
 
 export function getAtlasFontFamily(fontStyle: PetalFontStyle): string {
   return fontStyle === 'mono'
@@ -111,20 +111,19 @@ export function buildWordAtlas(
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#FFFFFF';
 
-    let fontSize = Math.max(8, Math.floor(bandH * 0.72));
-    ctx.font = `600 ${fontSize}px ${fontFamily}`;
+    let fontSize = Math.max(8, Math.floor(bandH * 0.78));
+    ctx.font = `500 ${fontSize}px ${fontFamily}`;
 
     const maxTextWidth = innerW * 0.92;
     const measuredWidth = ctx.measureText(word).width;
     if (Number.isFinite(measuredWidth) && measuredWidth > maxTextWidth && measuredWidth > 0) {
       fontSize = Math.max(6, Math.floor(fontSize * (maxTextWidth / measuredWidth)));
-      ctx.font = `600 ${fontSize}px ${fontFamily}`;
+      ctx.font = `500 ${fontSize}px ${fontFamily}`;
     }
 
-    // Clamp blur strictly inside cell padding so soft glyph edges never bleed across slots.
-    const safeBlur = Math.min(padX * 0.45, padY * 0.45, fontSize * 0.06, 3);
-    ctx.shadowColor = 'rgba(255, 255, 255, 0.28)';
-    ctx.shadowBlur = Math.max(0, safeBlur);
+    // Crisp un-blurred glyph strokes keep individual words readable on curved petals.
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
 
     ctx.fillText(word, innerX + innerW * 0.5, bandY + bandH * 0.5, innerW * 0.96);
     ctx.restore();

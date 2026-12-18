@@ -239,7 +239,8 @@ describe('engine/shaders', () => {
 
     expect(BOTANICAL_VERTEX_SHADER).toContain('smoothstep');
     expect(BOTANICAL_FRAGMENT_SHADER).toContain('uniform sampler2D uAtlas;');
-    expect(BOTANICAL_FRAGMENT_SHADER).toContain('texture2D(uAtlas, vUv)');
+    expect(BOTANICAL_FRAGMENT_SHADER).toContain('gl_FrontFacing');
+    expect(BOTANICAL_FRAGMENT_SHADER).toContain('texture2D(uAtlas,');
     expect(BOTANICAL_FRAGMENT_SHADER).toContain('discard');
   });
 

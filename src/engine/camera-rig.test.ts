@@ -33,19 +33,19 @@ describe('engine/camera-rig', () => {
     it('maps progress thresholds to the 4 sequential growth phases (stem -> bud -> bloom -> quote)', () => {
       expect(PHASE_THRESHOLDS).toEqual({
         stem: 0,
-        bud: 0.42,
-        bloom: 0.56,
+        bud: 0.34,
+        bloom: 0.52,
         quote: 0.86,
       });
       expect(CAMERA_UNLOCK_PROGRESS).toBe(0.86);
 
       expect(getPhaseFromProgress(0)).toBe('stem');
       expect(getPhaseFromProgress(0.2)).toBe('stem');
-      expect(getPhaseFromProgress(0.419)).toBe('stem');
-      expect(getPhaseFromProgress(0.42)).toBe('bud');
-      expect(getPhaseFromProgress(0.5)).toBe('bud');
-      expect(getPhaseFromProgress(0.559)).toBe('bud');
-      expect(getPhaseFromProgress(0.56)).toBe('bloom');
+      expect(getPhaseFromProgress(0.339)).toBe('stem');
+      expect(getPhaseFromProgress(0.34)).toBe('bud');
+      expect(getPhaseFromProgress(0.45)).toBe('bud');
+      expect(getPhaseFromProgress(0.519)).toBe('bud');
+      expect(getPhaseFromProgress(0.52)).toBe('bloom');
       expect(getPhaseFromProgress(0.72)).toBe('bloom');
       expect(getPhaseFromProgress(0.859)).toBe('bloom');
       expect(getPhaseFromProgress(0.86)).toBe('quote');
@@ -282,20 +282,21 @@ describe('engine/camera-rig', () => {
       };
 
       const stemBase = settleAt(0.0);
-      const stemMid = settleAt(0.22);
-      const stemTop = settleAt(0.4);
-      const budCore = settleAt(0.55);
-      const bloomPetals = settleAt(0.72);
+      const stemMid = settleAt(0.18);
+      const stemTop = settleAt(0.32);
+      const budOverhead = settleAt(0.52);
+      const bloomOverhead = settleAt(0.68);
       const quote = settleAt(1.0);
 
       expect(stemBase.targetY).toBeLessThan(-1.8);
       expect(stemBase.distance).toBeLessThan(3.8);
       expect(stemMid.targetY).toBeGreaterThan(stemBase.targetY);
       expect(stemTop.targetY).toBeGreaterThan(stemMid.targetY);
-      expect(budCore.targetY).toBeGreaterThan(stemTop.targetY);
-      expect(budCore.distance).toBeLessThan(3.4);
-      expect(bloomPetals.pitch).toBeGreaterThan(0.35);
-      expect(bloomPetals.distance).toBeGreaterThan(budCore.distance);
+      expect(budOverhead.targetY).toBeGreaterThan(stemTop.targetY);
+      // Camera rises into a true top-down overhead POV as the flower begins to bloom (mekar).
+      expect(budOverhead.pitch).toBeGreaterThan(0.85);
+      expect(bloomOverhead.pitch).toBeGreaterThan(0.85);
+      expect(bloomOverhead.distance).toBeGreaterThan(budOverhead.distance);
 
       expect(quote.distance).toBeCloseTo(7.2, 1);
       expect(quote.pitch).toBeCloseTo(0.18, 1);
