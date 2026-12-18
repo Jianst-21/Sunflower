@@ -1,11 +1,14 @@
-import { clamp, lerp, smoothstep } from '../core/math';
+import { clamp, lerp } from '../core/math';
 
 export interface CameraLike {
   position: { set(x: number, y: number, z: number): unknown };
   lookAt(x: number, y: number, z: number): void;
+  up?: { set(x: number, y: number, z: number): unknown };
+  fov?: number;
+  updateProjectionMatrix?: () => void;
 }
 
-export type AnimationPhase = 'bud' | 'stem' | 'bloom' | 'quote';
+export type AnimationPhase = 'stem' | 'bud' | 'bloom' | 'quote';
 
 export const PHASE_THRESHOLDS = {
   stem: 0,
@@ -30,11 +33,18 @@ export const DEFAULT_CAMERA_VIEW = {
   targetY: 0.05,
 } as const;
 
+const DEFAULT_FOV = 42;
+const TWO_PI = Math.PI * 2;
+
 export interface CameraRigState {
   yaw: number;
   pitch: number;
   distance: number;
+  targetX: number;
   targetY: number;
+  targetZ: number;
+  roll: number;
+  fov: number;
   autoTour: boolean;
 }
 
@@ -42,22 +52,65 @@ interface CameraPose {
   yaw: number;
   pitch: number;
   distance: number;
+  targetX: number;
   targetY: number;
+  targetZ: number;
+  roll: number;
+  fov: number;
 }
 
-const AUTO_TOUR_DAMPING = 4.2;
+const AUTO_TOUR_DAMPING = 5.2;
 const MANUAL_DAMPING = 8.5;
 const MAX_DT_SECONDS = 0.1;
 const SETTLED_EPSILON = 1e-4;
 
+/**
+ * Unbroken 360-degree cinema crane path sampled via a C1-continuous Catmull-Rom spline:
+ * stem base -> sweeping past leaves -> upward macro gaze into bud -> petal fly-through
+ * -> cresting over blooming crown -> graceful pullback leveling into full-flower portrait.
+ */
 const TOUR_KEYFRAMES: ReadonlyArray<{ progress: number; pose: CameraPose }> = [
-  { progress: 0.0, pose: { yaw: -0.25, pitch: -0.22, distance: 3.15, targetY: -2.15 } },
-  { progress: 0.2, pose: { yaw: 0.22, pitch: -0.18, distance: 3.25, targetY: -1.15 } },
-  { progress: 0.4, pose: { yaw: 0.62, pitch: -0.1, distance: 3.15, targetY: 0.05 } },
-  { progress: 0.55, pose: { yaw: 0.92, pitch: 0.26, distance: 2.85, targetY: 0.78 } },
-  { progress: 0.72, pose: { yaw: 1.32, pitch: 0.48, distance: 4.15, targetY: 0.72 } },
-  { progress: 0.86, pose: { yaw: 0.36, pitch: 0.22, distance: 6.85, targetY: 0.12 } },
-  { progress: 1.0, pose: { yaw: 0.22, pitch: 0.18, distance: 7.2, targetY: 0.05 } },
+  {
+    progress: 0.0,
+    pose: { yaw: -0.55, pitch: -0.34, distance: 3.1, targetX: 0.08, targetY: -2.15, targetZ: 0.04, roll: -0.07, fov: 50 },
+  },
+  {
+    progress: 0.18,
+    pose: { yaw: 0.28, pitch: -0.44, distance: 2.95, targetX: 0.24, targetY: -1.32, targetZ: -0.08, roll: 0.09, fov: 51 },
+  },
+  {
+    progress: 0.36,
+    pose: { yaw: 1.18, pitch: -0.54, distance: 2.85, targetX: -0.18, targetY: -0.22, targetZ: 0.14, roll: -0.11, fov: 52 },
+  },
+  {
+    progress: 0.5,
+    pose: { yaw: 2.08, pitch: 0.12, distance: 2.55, targetX: 0.06, targetY: 0.72, targetZ: -0.05, roll: 0.08, fov: 49 },
+  },
+  {
+    progress: 0.66,
+    pose: { yaw: 3.05, pitch: 0.34, distance: 2.65, targetX: -0.14, targetY: 0.82, targetZ: 0.1, roll: -0.12, fov: 48 },
+  },
+  {
+    progress: 0.78,
+    pose: { yaw: 4.22, pitch: 0.56, distance: 4.25, targetX: 0.04, targetY: 0.65, targetZ: 0.0, roll: 0.05, fov: 46 },
+  },
+  {
+    progress: 0.9,
+    pose: { yaw: 5.78, pitch: 0.24, distance: 6.75, targetX: 0.0, targetY: 0.12, targetZ: 0.0, roll: 0.0, fov: 43 },
+  },
+  {
+    progress: 1.0,
+    pose: {
+      yaw: DEFAULT_CAMERA_VIEW.yaw + TWO_PI,
+      pitch: DEFAULT_CAMERA_VIEW.pitch,
+      distance: DEFAULT_CAMERA_VIEW.distance,
+      targetX: 0.0,
+      targetY: DEFAULT_CAMERA_VIEW.targetY,
+      targetZ: 0.0,
+      roll: 0.0,
+      fov: DEFAULT_FOV,
+    },
+  },
 ];
 
 const CANONICAL_PHASE_PROGRESS: Record<AnimationPhase, number> = {
@@ -87,37 +140,80 @@ export function getProgressForPhase(phase: AnimationPhase): number {
   return CANONICAL_PHASE_PROGRESS[phase];
 }
 
+function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return (
+    0.5 *
+    (2 * p1 +
+      (-p0 + p2) * t +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+      (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+  );
+}
+
 function sampleAutoTourPose(progress: number): CameraPose {
   const p = clamp(Number.isFinite(progress) ? progress : 0, 0, 1);
+  const lastIndex = TOUR_KEYFRAMES.length - 1;
 
-  for (let i = 0; i < TOUR_KEYFRAMES.length - 1; i += 1) {
+  if (p <= TOUR_KEYFRAMES[0].progress) {
+    return TOUR_KEYFRAMES[0].pose;
+  }
+  if (p >= TOUR_KEYFRAMES[lastIndex].progress) {
+    return TOUR_KEYFRAMES[lastIndex].pose;
+  }
+
+  for (let i = 0; i < lastIndex; i += 1) {
     const start = TOUR_KEYFRAMES[i];
     const end = TOUR_KEYFRAMES[i + 1];
-    if (p <= end.progress || i === TOUR_KEYFRAMES.length - 2) {
-      const t = smoothstep(start.progress, end.progress, p);
+    if (p <= end.progress || i === lastIndex - 1) {
+      const span = Math.max(1e-6, end.progress - start.progress);
+      const t = clamp((p - start.progress) / span, 0, 1);
+      const k0 = TOUR_KEYFRAMES[Math.max(0, i - 1)].pose;
+      const k1 = start.pose;
+      const k2 = end.pose;
+      const k3 = TOUR_KEYFRAMES[Math.min(lastIndex, i + 2)].pose;
+
       return {
-        yaw: lerp(start.pose.yaw, end.pose.yaw, t),
-        pitch: lerp(start.pose.pitch, end.pose.pitch, t),
-        distance: lerp(start.pose.distance, end.pose.distance, t),
-        targetY: lerp(start.pose.targetY, end.pose.targetY, t),
+        yaw: catmullRom(k0.yaw, k1.yaw, k2.yaw, k3.yaw, t),
+        pitch: catmullRom(k0.pitch, k1.pitch, k2.pitch, k3.pitch, t),
+        distance: catmullRom(k0.distance, k1.distance, k2.distance, k3.distance, t),
+        targetX: catmullRom(k0.targetX, k1.targetX, k2.targetX, k3.targetX, t),
+        targetY: catmullRom(k0.targetY, k1.targetY, k2.targetY, k3.targetY, t),
+        targetZ: catmullRom(k0.targetZ, k1.targetZ, k2.targetZ, k3.targetZ, t),
+        roll: catmullRom(k0.roll, k1.roll, k2.roll, k3.roll, t),
+        fov: clamp(catmullRom(k0.fov, k1.fov, k2.fov, k3.fov, t), 34, 60),
       };
     }
   }
 
-  return TOUR_KEYFRAMES[TOUR_KEYFRAMES.length - 1].pose;
+  return TOUR_KEYFRAMES[lastIndex].pose;
 }
 
-/** Spherical damped camera controller with 4-phase cinematic Auto-Tour. */
+function wrapAngleNear(current: number, reference: number): number {
+  const delta = ((current - reference + Math.PI) % TWO_PI + TWO_PI) % TWO_PI - Math.PI;
+  return reference + delta;
+}
+
+/** Spherical damped camera controller with C1-continuous Catmull-Rom cinema Auto-Tour. */
 export class CameraRig {
   private yaw: number = DEFAULT_CAMERA_VIEW.yaw;
   private pitch: number = DEFAULT_CAMERA_VIEW.pitch;
   private distance: number = DEFAULT_CAMERA_VIEW.distance;
+  private targetX = 0;
   private targetY: number = DEFAULT_CAMERA_VIEW.targetY;
+  private targetZ = 0;
+  private roll = 0;
+  private fov = DEFAULT_FOV;
 
   private targetYaw: number = DEFAULT_CAMERA_VIEW.yaw;
   private targetPitch: number = DEFAULT_CAMERA_VIEW.pitch;
   private targetDistance: number = DEFAULT_CAMERA_VIEW.distance;
+  private targetTargetX = 0;
   private targetTargetY: number = DEFAULT_CAMERA_VIEW.targetY;
+  private targetTargetZ = 0;
+  private targetRoll = 0;
+  private targetFov = DEFAULT_FOV;
 
   private autoTour: boolean;
 
@@ -132,11 +228,14 @@ export class CameraRig {
     if (!this.autoTour) {
       return;
     }
-    // Sync targets from current damped pose before handing control to user input so nothing snaps.
     this.targetYaw = this.yaw;
     this.targetPitch = this.pitch;
     this.targetDistance = this.distance;
+    this.targetTargetX = 0;
     this.targetTargetY = this.targetY;
+    this.targetTargetZ = 0;
+    this.targetRoll = 0;
+    this.targetFov = DEFAULT_FOV;
     this.autoTour = false;
   }
 
@@ -172,10 +271,14 @@ export class CameraRig {
 
   reset(): void {
     this.autoTour = false;
-    this.targetYaw = DEFAULT_CAMERA_VIEW.yaw;
+    this.targetYaw = wrapAngleNear(DEFAULT_CAMERA_VIEW.yaw, this.yaw);
     this.targetPitch = DEFAULT_CAMERA_VIEW.pitch;
     this.targetDistance = DEFAULT_CAMERA_VIEW.distance;
+    this.targetTargetX = 0;
     this.targetTargetY = DEFAULT_CAMERA_VIEW.targetY;
+    this.targetTargetZ = 0;
+    this.targetRoll = 0;
+    this.targetFov = DEFAULT_FOV;
   }
 
   snapToDefault(): void {
@@ -183,11 +286,19 @@ export class CameraRig {
     this.yaw = DEFAULT_CAMERA_VIEW.yaw;
     this.pitch = DEFAULT_CAMERA_VIEW.pitch;
     this.distance = DEFAULT_CAMERA_VIEW.distance;
+    this.targetX = 0;
     this.targetY = DEFAULT_CAMERA_VIEW.targetY;
+    this.targetZ = 0;
+    this.roll = 0;
+    this.fov = DEFAULT_FOV;
     this.targetYaw = DEFAULT_CAMERA_VIEW.yaw;
     this.targetPitch = DEFAULT_CAMERA_VIEW.pitch;
     this.targetDistance = DEFAULT_CAMERA_VIEW.distance;
+    this.targetTargetX = 0;
     this.targetTargetY = DEFAULT_CAMERA_VIEW.targetY;
+    this.targetTargetZ = 0;
+    this.targetRoll = 0;
+    this.targetFov = DEFAULT_FOV;
   }
 
   snapToTourStart(): void {
@@ -196,14 +307,28 @@ export class CameraRig {
     this.yaw = startPose.yaw;
     this.pitch = startPose.pitch;
     this.distance = startPose.distance;
+    this.targetX = startPose.targetX;
     this.targetY = startPose.targetY;
+    this.targetZ = startPose.targetZ;
+    this.roll = startPose.roll;
+    this.fov = startPose.fov;
     this.targetYaw = startPose.yaw;
     this.targetPitch = startPose.pitch;
     this.targetDistance = startPose.distance;
+    this.targetTargetX = startPose.targetX;
     this.targetTargetY = startPose.targetY;
+    this.targetTargetZ = startPose.targetZ;
+    this.targetRoll = startPose.roll;
+    this.targetFov = startPose.fov;
   }
 
-  update(dtSeconds: number, progress: number, camera?: CameraLike): CameraRigState {
+  update(
+    dtSeconds: number,
+    progress: number,
+    camera?: CameraLike,
+    timeSeconds = 0,
+    activeBreathing = false,
+  ): CameraRigState {
     const dt = Number.isFinite(dtSeconds) ? clamp(dtSeconds, 0, MAX_DT_SECONDS) : 0;
 
     if (this.autoTour) {
@@ -215,7 +340,11 @@ export class CameraRig {
         CAMERA_BOUNDS.minDistance,
         CAMERA_BOUNDS.maxDistance,
       );
+      this.targetTargetX = tourPose.targetX;
       this.targetTargetY = tourPose.targetY;
+      this.targetTargetZ = tourPose.targetZ;
+      this.targetRoll = tourPose.roll;
+      this.targetFov = tourPose.fov;
     }
 
     if (dt > 0) {
@@ -232,16 +361,76 @@ export class CameraRig {
         CAMERA_BOUNDS.minDistance,
         CAMERA_BOUNDS.maxDistance,
       );
+      this.targetX = lerp(this.targetX, this.targetTargetX, alpha);
       this.targetY = lerp(this.targetY, this.targetTargetY, alpha);
+      this.targetZ = lerp(this.targetZ, this.targetTargetZ, alpha);
+      this.roll = lerp(this.roll, this.targetRoll, alpha);
+      this.fov = lerp(this.fov, this.targetFov, alpha);
     }
 
     if (camera) {
-      const cosPitch = Math.cos(this.pitch);
-      const x = this.distance * cosPitch * Math.sin(this.yaw);
-      const y = this.targetY + this.distance * Math.sin(this.pitch);
-      const z = this.distance * cosPitch * Math.cos(this.yaw);
+      const safeTime = Number.isFinite(timeSeconds) ? timeSeconds : 0;
+      const breathAmp = activeBreathing && this.autoTour ? 1 : 0;
+
+      // Subtle living handheld/cinema-lens breathing so the camera never feels robotic or frozen.
+      const renderYaw = this.yaw + Math.sin(safeTime * 0.45) * 0.042 * breathAmp;
+      const renderPitch = clamp(
+        this.pitch + Math.cos(safeTime * 0.36) * 0.022 * breathAmp,
+        CAMERA_BOUNDS.minPitch,
+        CAMERA_BOUNDS.maxPitch,
+      );
+      const renderDistance = this.distance + Math.sin(safeTime * 0.28) * 0.07 * breathAmp;
+      const renderTx = this.targetX + Math.sin(safeTime * 0.39) * 0.025 * breathAmp;
+      const renderTy = this.targetY + Math.sin(safeTime * 0.52) * 0.032 * breathAmp;
+      const renderTz = this.targetZ + Math.cos(safeTime * 0.41) * 0.02 * breathAmp;
+      const renderRoll = this.roll + Math.sin(safeTime * 0.33) * 0.015 * breathAmp;
+
+      const cosPitch = Math.cos(renderPitch);
+      const x = renderTx + renderDistance * cosPitch * Math.sin(renderYaw);
+      const y = renderTy + renderDistance * Math.sin(renderPitch);
+      const z = renderTz + renderDistance * cosPitch * Math.cos(renderYaw);
+
+      if (camera.up) {
+        if (Math.abs(renderRoll) > 1e-5) {
+          // Rotate world-up slightly around the camera view axis for subtle cinema horizon banking.
+          const fx = renderTx - x;
+          const fy = renderTy - y;
+          const fz = renderTz - z;
+          const fLen = Math.hypot(fx, fy, fz) || 1;
+          const nx = fx / fLen;
+          const ny = fy / fLen;
+          const nz = fz / fLen;
+
+          const rx = -nz;
+          const rz = nx;
+          const rLen = Math.hypot(rx, rz) || 1;
+          const rightX = rx / rLen;
+          const rightZ = rz / rLen;
+
+          // trueUp = right x forward (world-aligned camera up before roll)
+          const upX = -rightZ * ny;
+          const upY = rightZ * nx - rightX * nz;
+          const upZ = rightX * ny;
+          const cosR = Math.cos(renderRoll);
+          const sinR = Math.sin(renderRoll);
+
+          camera.up.set(
+            upX * cosR + rightX * sinR,
+            upY * cosR,
+            upZ * cosR + rightZ * sinR,
+          );
+        } else {
+          camera.up.set(0, 1, 0);
+        }
+      }
+
+      if (typeof camera.fov === 'number' && Math.abs(camera.fov - this.fov) > 0.01) {
+        camera.fov = this.fov;
+        camera.updateProjectionMatrix?.();
+      }
+
       camera.position.set(x, y, z);
-      camera.lookAt(0, this.targetY, 0);
+      camera.lookAt(renderTx, renderTy, renderTz);
     }
 
     return this.getState();
@@ -252,7 +441,11 @@ export class CameraRig {
       Math.abs(this.yaw - this.targetYaw) < SETTLED_EPSILON &&
       Math.abs(this.pitch - this.targetPitch) < SETTLED_EPSILON &&
       Math.abs(this.distance - this.targetDistance) < SETTLED_EPSILON &&
-      Math.abs(this.targetY - this.targetTargetY) < SETTLED_EPSILON
+      Math.abs(this.targetX - this.targetTargetX) < SETTLED_EPSILON &&
+      Math.abs(this.targetY - this.targetTargetY) < SETTLED_EPSILON &&
+      Math.abs(this.targetZ - this.targetTargetZ) < SETTLED_EPSILON &&
+      Math.abs(this.roll - this.targetRoll) < SETTLED_EPSILON &&
+      Math.abs(this.fov - this.targetFov) < 1e-2
     );
   }
 
@@ -261,7 +454,11 @@ export class CameraRig {
       yaw: this.yaw,
       pitch: this.pitch,
       distance: this.distance,
+      targetX: this.targetX,
       targetY: this.targetY,
+      targetZ: this.targetZ,
+      roll: this.roll,
+      fov: this.fov,
       autoTour: this.autoTour,
     };
   }

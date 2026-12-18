@@ -27,7 +27,7 @@ import {
 } from './shaders';
 import { buildWordAtlas, type UvRect, type WordAtlasData } from './word-atlas';
 
-export const CYCLE_DURATION_SECONDS = 20;
+export const CYCLE_DURATION_SECONDS = 22;
 export const SLOW_FRAME_MS = 42;
 export const SLOW_FRAME_WINDOW = 45;
 
@@ -762,7 +762,14 @@ export class FlowerScene {
       this.dustPoints.rotation.y = this.timeSeconds * 0.03;
     }
 
-    this.cameraRig.update(dtSeconds, this.progress, this.camera);
+    const activeBreathing = this.playing && !this.config.reducedMotion;
+    this.cameraRig.update(
+      dtSeconds,
+      this.progress,
+      this.camera,
+      this.timeSeconds,
+      activeBreathing,
+    );
   }
 
   private renderFrame(): void {

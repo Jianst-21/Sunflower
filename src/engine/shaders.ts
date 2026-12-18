@@ -74,8 +74,8 @@ void main() {
   } else {
     float petalSeq = clamp((bloomDelay - 0.42) / 0.54, 0.0, 1.0);
     float angSeq = (atan(aTargetPos.z, aTargetPos.x) + PI) / (2.0 * PI);
-    edge0 = 0.55 + petalSeq * 0.22 + angSeq * 0.025;
-    windowSpan = 0.07;
+    edge0 = 0.50 + petalSeq * 0.20 + angSeq * 0.025;
+    windowSpan = 0.075;
   }
 
   float edge1 = max(edge0 + 0.001, min(1.0, edge0 + windowSpan));
@@ -83,21 +83,45 @@ void main() {
   float arrival = mix(rawArrival, 1.0, reduced);
   float eased = 1.0 - pow(1.0 - arrival, 3.0);
 
-  // Organic local unfolding origin (words weave out smoothly near the growing tip/bud instead of noisy screen clutter)
-  vec3 tuckedOrigin = vec3(aTargetPos.x * 0.16, aTargetPos.y - 0.34, aTargetPos.z * 0.16);
+  // Physical 3D petal blooming (mekar): petals form folded upward around the bud axis,
+  // then physically hinge and open outward layer-by-layer into full bloom.
+  float isPetal = step(0.5, partType) * step(partType, 1.5);
+  float petalLayer = clamp((bloomDelay - 0.42) / 0.54, 0.0, 1.0);
+  float openStart = 0.57 + petalLayer * 0.13;
+  float openEnd = min(0.92, openStart + 0.20);
+  float rawOpen = smoothstep(openStart, openEnd, uPhaseProgress);
+  float openEase = mix(1.0 - pow(1.0 - rawOpen, 3.0), 1.0, reduced);
+  float foldAngle = isPetal * (1.0 - openEase) * (0.95 + 0.25 * petalLayer) * motionScale;
+
+  vec3 bloomPivot = vec3(0.0, 0.78, 0.0);
+  vec3 relFromPivot = aTargetPos - bloomPivot;
+  vec2 horizVec = relFromPivot.xz;
+  float horizLenSq = dot(horizVec, horizVec);
+  vec2 outXZ = horizLenSq > 1e-4 ? horizVec * inversesqrt(horizLenSq) : vec2(1.0, 0.0);
+  // Axis = cross(outDir, up) folds outward petals upward & inward into a closed bud for +foldAngle.
+  vec3 foldAxis = vec3(-outXZ.y, 0.0, outXZ.x);
+  float halfFold = foldAngle * 0.5;
+  vec4 foldQuat = vec4(foldAxis * sin(halfFold), cos(halfFold));
+
+  vec3 foldedRel = rotateByQuat(relFromPivot, foldQuat);
+  float radialTuck = mix(1.0, mix(0.56, 1.0, openEase), isPetal * motionScale);
+  vec3 bloomedTarget = bloomPivot + vec3(foldedRel.x * radialTuck, foldedRel.y, foldedRel.z * radialTuck);
+
+  // Organic local unfolding origin (words weave out smoothly near the growing tip/bud)
+  vec3 tuckedOrigin = vec3(bloomedTarget.x * 0.22, bloomedTarget.y - 0.30, bloomedTarget.z * 0.22);
   if (partType > 4.5) {
-    tuckedOrigin = aTargetPos + vec3(-0.65, 0.45, -0.35);
+    tuckedOrigin = bloomedTarget + vec3(-0.65, 0.45, -0.35);
   }
-  vec3 organicOrigin = tuckedOrigin + (aStartPos - aTargetPos) * 0.035;
-  vec3 basePos = mix(organicOrigin, aTargetPos, eased);
+  vec3 organicOrigin = tuckedOrigin + (aStartPos - aTargetPos) * 0.03;
+  vec3 basePos = mix(organicOrigin, bloomedTarget, eased);
 
   float swirlArc = sin(eased * PI);
   float swirlSign = mod(partType + bloomDelay * 13.7, 2.0) < 1.0 ? 1.0 : -1.0;
-  vec3 radial = vec3(-aTargetPos.z, 0.0, aTargetPos.x);
+  vec3 radial = vec3(-bloomedTarget.z, 0.0, bloomedTarget.x);
   float radialLenSq = dot(radial, radial);
   vec3 swirlDir = radialLenSq > 1e-4 ? radial * inversesqrt(radialLenSq) : vec3(1.0, 0.0, 0.0);
-  float swirlAmp = swirlArc * 0.16 * motionScale;
-  vec3 swirlOffset = (swirlDir * swirlSign + vec3(0.0, 0.08, 0.0)) * swirlAmp;
+  float swirlAmp = swirlArc * 0.14 * motionScale;
+  vec3 swirlOffset = (swirlDir * swirlSign + vec3(0.0, 0.07, 0.0)) * swirlAmp;
 
   float swayWeight = aMeta.z;
   float swayPhase = aTargetPos.x * 1.15 + aTargetPos.y * 0.85 + aTargetPos.z * 0.95;
@@ -114,12 +138,19 @@ void main() {
   vec4 safeQuat = qLenSq > 1e-6 ? aOrient * inversesqrt(qLenSq) : vec4(0.0, 0.0, 0.0, 1.0);
 
   float instanceScale = max(0.01, aMeta.w);
-  float arriveScale = mix(0.2, 1.0, eased);
+  float arriveScale = mix(0.22, 1.0, eased);
+  vec2 quadPos = position.xy * vec2(BASE_WIDTH, BASE_HEIGHT) * instanceScale * uQuadScale * arriveScale;
+
+  // Rotational petal/leaf unfolding as each word writes itself into place.
+  float unfoldAngle = (1.0 - eased) * 1.15 * motionScale;
+  float cosU = cos(unfoldAngle);
+  float sinU = sin(unfoldAngle);
   vec3 localCorner = vec3(
-    position.xy * vec2(BASE_WIDTH, BASE_HEIGHT) * instanceScale * uQuadScale * arriveScale,
-    0.0
+    quadPos.x,
+    quadPos.y * cosU,
+    quadPos.y * sinU
   );
-  vec3 rotatedCorner = rotateByQuat(localCorner, safeQuat);
+  vec3 rotatedCorner = rotateByQuat(rotateByQuat(localCorner, safeQuat), foldQuat);
 
   vec3 worldPos = basePos + swirlOffset + swayOffset + rotatedCorner;
   vec4 mvPosition = modelViewMatrix * vec4(worldPos, 1.0);
@@ -156,11 +187,13 @@ void main() {
   float core = smoothstep(0.32, 0.92, glyphAlpha);
   float halo = smoothstep(0.04, 0.55, glyphAlpha);
 
-  // Give center (0), petals (1), and butterfly (5) a subtle warm highlight over foliage/wrap (2-4).
+  // Give center (0), petals (1), and butterfly (5) a subtle warm highlight over foliage/wrap (2-4),
+  // plus a soft living birth shimmer right along the active growing wave.
   float isLuminousPart = 1.0 - step(1.5, vPartType) * step(vPartType, 4.5);
-  float warmBoost = mix(0.98, 1.12, isLuminousPart);
-  vec3 highlightTint = mix(vColor, vec3(1.0, 0.96, 0.88), 0.12 * core * isLuminousPart);
-  vec3 rgb = highlightTint * (warmBoost * (0.76 + 0.28 * core)) + vColor * halo * 0.10;
+  float birthGlow = sin(clamp(vArrival, 0.0, 1.0) * 3.14159265);
+  float warmBoost = mix(0.98, 1.14, isLuminousPart) + birthGlow * 0.24;
+  vec3 shimmerTint = mix(vColor, vec3(1.0, 0.96, 0.88), 0.14 * core * isLuminousPart + 0.30 * birthGlow);
+  vec3 rgb = shimmerTint * (warmBoost * (0.76 + 0.28 * core)) + vColor * halo * (0.10 + 0.14 * birthGlow);
 
   float arrivalFade = smoothstep(0.0, 0.35, vArrival);
   float alpha = clamp(glyphAlpha * arrivalFade * vDepthFade * (0.80 + 0.16 * core), 0.0, 0.94);

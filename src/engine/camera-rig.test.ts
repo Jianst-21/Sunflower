@@ -300,6 +300,60 @@ describe('engine/camera-rig', () => {
       expect(quote.distance).toBeCloseTo(7.2, 1);
       expect(quote.pitch).toBeCloseTo(0.18, 1);
       expect(quote.targetY).toBeCloseTo(0.05, 2);
+      expect(Math.abs(quote.roll)).toBeLessThan(0.01);
+      expect(Math.abs(quote.targetX)).toBeLessThan(0.01);
+    });
+
+    it('sweeps yaw continuously in one direction with cinema banking roll and shortest-path reset', () => {
+      const rig = new CameraRig(true);
+      const samples: number[] = [];
+      let maxAbsRoll = 0;
+
+      for (let step = 0; step <= 40; step += 1) {
+        const p = step / 40;
+        const state = rig.update(0.05, p);
+        samples.push(state.yaw);
+        maxAbsRoll = Math.max(maxAbsRoll, Math.abs(state.roll));
+      }
+
+      // Continuous sweeping orbit: net forward yaw > 3 radians with no large mid-flight reversal.
+      expect(samples[samples.length - 1] - samples[0]).toBeGreaterThan(3.0);
+      for (let i = 1; i < samples.length; i += 1) {
+        expect(samples[i] - samples[i - 1]).toBeGreaterThanOrEqual(-0.02);
+      }
+      // Visible banking tilt during the sweeping climb and petal fly-through.
+      expect(maxAbsRoll).toBeGreaterThan(0.04);
+
+      // After settling near 2*PI + 0.22, reset() takes the shortest angular path (<= PI).
+      for (let i = 0; i < 120; i += 1) {
+        rig.update(0.05, 1.0);
+      }
+      const beforeReset = rig.getState().yaw;
+      rig.reset();
+      const firstResetStep = rig.update(0.016, 1.0);
+      expect(Math.abs(firstResetStep.yaw - beforeReset)).toBeLessThan(0.3);
+    });
+
+    it('applies subtle organic breathing only when activeBreathing is enabled', () => {
+      const rig = new CameraRig(true);
+      for (let i = 0; i < 160; i += 1) {
+        rig.update(0.05, 1.0);
+      }
+      const { camera: camStatic, setPosition: posStatic } = makeMockCamera();
+      const { camera: camAlive, setPosition: posAlive } = makeMockCamera();
+
+      rig.update(0, 1.0, camStatic, 3.2, false);
+      rig.update(0, 1.0, camAlive, 3.2, true);
+
+      const pStatic = posStatic.mock.calls[0] as [number, number, number];
+      const pAlive = posAlive.mock.calls[0] as [number, number, number];
+      const delta = Math.hypot(
+        pAlive[0] - pStatic[0],
+        pAlive[1] - pStatic[1],
+        pAlive[2] - pStatic[2],
+      );
+      expect(delta).toBeGreaterThan(0.01);
+      expect(delta).toBeLessThan(0.6);
     });
   });
 });
