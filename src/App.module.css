@@ -1,0 +1,480 @@
+.studioShell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+  background-color: var(--bg-canvas);
+}
+
+.viewerShell {
+  position: relative;
+  height: 100dvh;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  background-color: var(--bg-canvas);
+}
+
+.stageColumn {
+  position: relative;
+  flex: 0 0 52dvh;
+  min-height: 260px;
+  width: 100%;
+  min-width: 0;
+  background-color: var(--bg-canvas);
+}
+
+.viewerStage {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  min-width: 0;
+}
+
+.stageTopOverlay {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  right: var(--space-3);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.stageTopOverlay > * {
+  pointer-events: auto;
+}
+
+.stageBottomDock {
+  position: absolute;
+  bottom: var(--space-2);
+  left: var(--space-2);
+  right: var(--space-2);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.stageBottomDock > * {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 680px;
+}
+
+.mobileTickerDock {
+  flex: 0 0 auto;
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--bg-canvas);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.desktopTickerDock {
+  width: 100%;
+  max-width: 680px;
+}
+
+.viewerBottomDock {
+  position: absolute;
+  bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  left: var(--space-3);
+  right: var(--space-3);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  pointer-events: none;
+}
+
+.viewerBottomDock > * {
+  pointer-events: auto;
+}
+
+.viewerPhaseWrap {
+  width: 100%;
+  max-width: 520px;
+}
+
+.viewerTickerWrap {
+  width: 100%;
+  max-width: 560px;
+}
+
+.viewerOverlay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 520px;
+}
+
+/* Second and final floating frosted surface in the app (after CanvasToolbar). */
+.viewerQuote {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  background-color: var(--surface-glass);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  text-align: center;
+}
+
+@keyframes quoteReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .viewerQuote {
+    animation: quoteReveal 280ms ease-out both;
+  }
+}
+
+.quoteTitle {
+  font-family: var(--font-serif);
+  font-size: clamp(1.125rem, 2.5vw, 1.5rem);
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.quoteMessage {
+  font-family: var(--font-serif);
+  font-size: clamp(0.9375rem, 2vw, 1.0625rem);
+  line-height: 1.55;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.quoteSender {
+  font-family: var(--font-serif);
+  font-size: 0.875rem;
+  font-style: italic;
+  line-height: 1.4;
+  color: var(--text-muted);
+  overflow-wrap: break-word;
+}
+
+.viewerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.viewerPrimaryButton,
+.viewerSecondaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: opacity 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+
+.viewerPrimaryButton {
+  border: 1px solid var(--accent-sunflower);
+  background-color: var(--accent-sunflower);
+  color: var(--accent-ink);
+}
+
+.viewerPrimaryButton:hover {
+  opacity: 0.92;
+}
+
+.viewerSecondaryButton {
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.viewerSecondaryButton:hover:not(:disabled) {
+  border-color: var(--text-muted);
+}
+
+.viewerPrimaryButton:active,
+.viewerSecondaryButton:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.viewerSecondaryButton:disabled {
+  opacity: 0.58;
+}
+
+.errorBanner {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--status-error);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+}
+
+.errorBannerBody {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.errorBannerIcon {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--status-error);
+}
+
+.errorBannerText {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--text-primary);
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.errorBannerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.errorBannerAction,
+.errorBannerDismiss {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  transition: opacity 140ms ease, border-color 140ms ease;
+}
+
+.errorBannerAction {
+  border: 1px solid var(--accent-sunflower);
+  background-color: var(--accent-sunflower);
+  color: var(--accent-ink);
+}
+
+.errorBannerAction:hover {
+  opacity: 0.92;
+}
+
+.errorBannerDismiss {
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+.errorBannerDismiss:hover {
+  border-color: var(--text-muted);
+}
+
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background-color: var(--surface-glass);
+  background-color: color-mix(in srgb, var(--bg-canvas) 82%, transparent);
+}
+
+.modalDialog {
+  width: 100%;
+  max-width: 440px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  color: var(--text-primary);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-subtle) transparent;
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.modalTitle {
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--text-primary);
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.modalClose {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: border-color 140ms ease;
+}
+
+.modalClose:hover {
+  border-color: var(--text-muted);
+}
+
+.modalImageFrame {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: var(--space-2);
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.modalImage {
+  display: block;
+  max-width: 100%;
+  max-height: 52dvh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+}
+
+.modalHint {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.modalFooter {
+  display: flex;
+  justify-content: center;
+}
+
+.modalDownloadLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 140ms ease;
+}
+
+.modalDownloadLink:hover {
+  border-color: var(--accent-sunflower);
+  color: var(--accent-sunflower);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (min-width: 1024px) {
+  .studioShell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .stageColumn {
+    height: 100dvh;
+    flex: none;
+    min-height: 0;
+  }
+
+  .stageTopOverlay {
+    top: var(--space-4);
+    left: var(--space-4);
+    right: var(--space-4);
+  }
+
+  .stageBottomDock {
+    bottom: var(--space-4);
+    left: var(--space-4);
+    right: var(--space-4);
+    gap: var(--space-3);
+  }
+
+  .viewerBottomDock {
+    bottom: var(--space-4);
+    left: var(--space-6);
+    right: var(--space-6);
+  }
+
+  .errorBanner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .errorBannerActions {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+  }
+}
