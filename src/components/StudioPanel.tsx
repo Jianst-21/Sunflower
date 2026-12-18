@@ -290,8 +290,9 @@ export function StudioPanel({
                 onChange={(event) => onCustomWordsChange(event.target.value)}
               />
               <p className={styles.helper}>
-                Separate up to five words or phrases with commas or new lines.
-                Leave blank to use this flower&apos;s curated botanical words.
+                Separate up to 5 words or short phrases, up to 24 characters
+                each, with commas or new lines. Leave blank to use this
+                flower&apos;s curated botanical words.
               </p>
             </div>
           ) : null}

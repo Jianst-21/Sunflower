@@ -21,6 +21,11 @@ export function SnapshotModal({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   const isVisible = open && Boolean(imageDataUrl);
 
@@ -40,7 +45,7 @@ export function SnapshotModal({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -59,6 +64,11 @@ export function SnapshotModal({
 
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
+      if (!dialogRef.current.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
@@ -78,7 +88,7 @@ export function SnapshotModal({
         restoreTarget.focus();
       }
     };
-  }, [isVisible, onClose, returnFocusRef]);
+  }, [isVisible, returnFocusRef]);
 
   if (!isVisible || !imageDataUrl) {
     return null;

@@ -281,6 +281,12 @@ describe('App integration', () => {
 
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent(/could not be opened/i);
+    const canvas = screen.getByRole('img', {
+      name: /interactive 3d sunflower word animation/i,
+    });
+    expect(
+      alert.compareDocumentPosition(canvas) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
     fireEvent.click(
       within(alert).getByRole('button', { name: 'Load Default Sunflower' }),
@@ -350,6 +356,10 @@ describe('App integration', () => {
     ).toHaveAttribute('src', 'data:image/png;base64,blockedpng');
 
     const closeBtn = within(dialog).getByRole('button', { name: 'Close' });
+    expect(closeBtn).toHaveFocus();
+
+    closeBtn.blur();
+    fireEvent.keyDown(document, { key: 'Tab' });
     expect(closeBtn).toHaveFocus();
 
     fireEvent.keyDown(document, { key: 'Escape' });

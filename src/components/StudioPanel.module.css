@@ -1,9 +1,11 @@
 .panel {
+  flex: 1 1 0%;
   display: flex;
   flex-direction: column;
   width: 100%;
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
   background-color: var(--bg-surface);
   border-top: 1px solid var(--border-subtle);
   color: var(--text-primary);
@@ -343,7 +345,7 @@
   color: var(--text-primary);
   caret-color: var(--accent-sunflower);
   font-family: var(--font-sans);
-  font-size: 0.9375rem;
+  font-size: 1rem;
   line-height: 1.45;
   transition: border-color 140ms ease;
 }
@@ -519,7 +521,7 @@
 
 .monoInput {
   font-family: var(--font-mono);
-  font-size: 0.8125rem;
+  font-size: 1rem;
 }
 
 @media (min-width: 640px) {
@@ -541,6 +543,7 @@
 
 @media (min-width: 1024px) {
   .panel {
+    flex: none;
     height: 100dvh;
     border-top: 0;
     border-left: 1px solid var(--border-subtle);
@@ -571,5 +574,9 @@
   .input,
   .textarea {
     font-size: 0.875rem;
+  }
+
+  .monoInput {
+    font-size: 0.8125rem;
   }
 }

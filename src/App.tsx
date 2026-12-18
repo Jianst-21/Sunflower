@@ -298,12 +298,10 @@ export function App({ initialSearch, sceneFactory }: AppProps) {
   }, [clearShareFeedback]);
 
   const handleTogglePlay = useCallback(() => {
-    setIsPlaying((prev) => {
-      const next = !prev;
-      canvasRef.current?.setPlaying(next);
-      return next;
-    });
-  }, []);
+    const next = !isPlaying;
+    setIsPlaying(next);
+    canvasRef.current?.setPlaying(next);
+  }, [isPlaying]);
 
   const handleReplay = useCallback(() => {
     canvasRef.current?.replay();
@@ -315,12 +313,10 @@ export function App({ initialSearch, sceneFactory }: AppProps) {
   }, []);
 
   const handleToggleAutoTour = useCallback(() => {
-    setAutoTour((prev) => {
-      const next = !prev;
-      canvasRef.current?.setAutoTour(next);
-      return next;
-    });
-  }, []);
+    const next = !autoTour;
+    setAutoTour(next);
+    canvasRef.current?.setAutoTour(next);
+  }, [autoTour]);
 
   const handleZoomIn = useCallback(() => {
     canvasRef.current?.zoomIn();
@@ -447,10 +443,23 @@ export function App({ initialSearch, sceneFactory }: AppProps) {
     />
   );
 
+  const errorBannerElement = urlError ? (
+    <ErrorBanner
+      message={urlError}
+      actionLabel="Load Default Sunflower"
+      onAction={handleLoadDefaultSunflower}
+      onDismiss={() => setUrlError(null)}
+    />
+  ) : null;
+
   return (
     <main
       className={showViewerSurface ? styles.viewerShell : styles.studioShell}
     >
+      {!showViewerSurface && !isDesktop && errorBannerElement ? (
+        <div className={styles.mobileErrorSlot}>{errorBannerElement}</div>
+      ) : null}
+
       <div
         className={showViewerSurface ? styles.viewerStage : styles.stageColumn}
       >
@@ -468,14 +477,7 @@ export function App({ initialSearch, sceneFactory }: AppProps) {
         />
 
         <div className={styles.stageTopOverlay}>
-          {urlError ? (
-            <ErrorBanner
-              message={urlError}
-              actionLabel="Load Default Sunflower"
-              onAction={handleLoadDefaultSunflower}
-              onDismiss={() => setUrlError(null)}
-            />
-          ) : null}
+          {isDesktop ? errorBannerElement : null}
           <CanvasToolbar
             isPlaying={isPlaying}
             autoTour={autoTour}
