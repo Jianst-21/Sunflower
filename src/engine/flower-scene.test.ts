@@ -752,4 +752,60 @@ describe('engine/flower-scene', () => {
 
     scene.dispose();
   });
+
+  it('configures per-species uBloomMode uniform across Sunflower, Lily, Rose, Tulip, and Bouquet', () => {
+    const canvas = document.createElement('canvas');
+    const mock = createMockRenderer();
+
+    const scene = new FlowerScene(canvas, makeConfig({ flowerId: 'sunflower' }), {
+      initialTier: makeTier({ maxInstances: 120 }),
+      rendererFactory: () => mock.renderer,
+    });
+
+    const getBloomMode = (): unknown => {
+      const threeScene = mock.getLastScene()!;
+      const mesh = threeScene.children.find(
+        (obj) => obj instanceof THREE.InstancedMesh,
+      ) as THREE.InstancedMesh;
+      const mat = mesh.material as THREE.ShaderMaterial;
+      return mat.uniforms.uBloomMode?.value;
+    };
+
+    expect(getBloomMode()).toBe(2); // Sunflower: radial outward petal generation
+
+    scene.updateConfig(makeConfig({ flowerId: 'lily' }));
+    expect(getBloomMode()).toBe(1); // Lily: enclosed pointed bud hiding stamens until bloom
+
+    scene.updateConfig(makeConfig({ flowerId: 'rose' }));
+    expect(getBloomMode()).toBe(0); // Rose: folded bud peel
+
+    scene.updateConfig(makeConfig({ flowerId: 'tulip' }));
+    expect(getBloomMode()).toBe(0); // Tulip: folded bud peel
+
+    scene.updateConfig(makeConfig({ flowerId: 'bouquet' }));
+    expect(getBloomMode()).toBe(3); // Bouquet: per-bloom emergence
+
+    const bouquetScene = mock.getLastScene()!;
+    const bouquetMesh = bouquetScene.children.find(
+      (obj) => obj instanceof THREE.InstancedMesh,
+    ) as THREE.InstancedMesh;
+    const pivotAttr = bouquetMesh.geometry.getAttribute(
+      'aBloomPivot',
+    ) as THREE.InstancedBufferAttribute;
+    const axisAttr = bouquetMesh.geometry.getAttribute(
+      'aBloomAxis',
+    ) as THREE.InstancedBufferAttribute;
+    expect(pivotAttr).toBeDefined();
+    expect(axisAttr).toBeDefined();
+
+    const styles = new Set<number>();
+    for (let i = 0; i < bouquetMesh.count; i += 1) {
+      styles.add(axisAttr.getW(i));
+    }
+    expect(styles.has(0)).toBe(true); // Mini-roses: fold-bud bloom
+    expect(styles.has(1)).toBe(true); // Mini-lily: enclosed bud bloom
+    expect(styles.has(2)).toBe(true); // Mini-sunflowers: radial emergence
+
+    scene.dispose();
+  });
 });

@@ -74,7 +74,7 @@ function createMockScene() {
 }
 
 describe('CanvasToolbar', () => {
-  it('renders native buttons with accessible names, aria-pressed states, and hidden SVG icons', () => {
+  it('renders native text buttons with clear labels, accessible names, aria-pressed states, and no icons', () => {
     const handlers = {
       onTogglePlay: vi.fn(),
       onReplay: vi.fn(),
@@ -98,11 +98,18 @@ describe('CanvasToolbar', () => {
     const toolbar = screen.getByRole('toolbar', { name: 'Canvas controls' });
     const buttons = Array.from(toolbar.querySelectorAll('button'));
     expect(buttons).toHaveLength(7);
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      'Pause',
+      'Replay',
+      'Reset View',
+      'Auto-Tour',
+      'Zoom In',
+      'Zoom Out',
+      'Preview',
+    ]);
     for (const button of buttons) {
       expect(button.getAttribute('type')).toBe('button');
-      const svg = button.querySelector('svg');
-      expect(svg).not.toBeNull();
-      expect(svg).toHaveAttribute('aria-hidden', 'true');
+      expect(button.querySelector('svg')).toBeNull();
     }
 
     const pauseBtn = screen.getByRole('button', { name: 'Pause animation' });
@@ -145,18 +152,16 @@ describe('CanvasToolbar', () => {
       />,
     );
 
-    expect(screen.getByRole('button', { name: 'Play animation' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
+    const playBtn = screen.getByRole('button', { name: 'Play animation' });
+    expect(playBtn).toHaveTextContent('Play');
+    expect(playBtn).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: 'Auto-tour camera' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(screen.getByRole('button', { name: 'Exit preview' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    const exitPreviewBtn = screen.getByRole('button', { name: 'Exit preview' });
+    expect(exitPreviewBtn).toHaveTextContent('Exit Preview');
+    expect(exitPreviewBtn).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('hides the preview toggle when showPreviewToggle is false', () => {

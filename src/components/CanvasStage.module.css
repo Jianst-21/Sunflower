@@ -100,7 +100,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
+  gap: 2px;
   max-width: 100%;
   padding: var(--space-1);
   background-color: var(--surface-glass);
@@ -111,15 +111,13 @@
 }
 
 .toolbarGroup {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+  display: contents;
 }
 
 .toolbarDivider {
   display: none;
   width: 1px;
-  height: 20px;
+  height: 18px;
   margin: 0 var(--space-1);
   background-color: var(--border-subtle);
 }
@@ -130,38 +128,38 @@
   justify-content: center;
   min-width: 44px;
   min-height: 44px;
-  padding: 0;
+  padding: 0 var(--space-1);
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background-color: transparent;
   color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
 }
 
-.toolbarButton:hover {
+.toolbarButton:hover:not(:disabled) {
   background-color: var(--bg-surface);
   border-color: var(--border-subtle);
 }
 
-.toolbarButton:active {
-  transform: scale(0.95);
+.toolbarButton:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .toolbarButton[aria-pressed='true'] {
   background-color: var(--bg-surface);
   border-color: var(--accent-sunflower);
   color: var(--accent-sunflower);
+  font-weight: 600;
 }
 
 .toolbarButton:disabled {
   color: var(--text-muted);
   opacity: 0.55;
-}
-
-.toolbarIcon {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
 }
 
 .desktopZoomControl {
@@ -349,25 +347,47 @@
   font-size: 0.75rem;
 }
 
-@media (min-width: 440px) {
+@media (min-width: 400px) {
   .toolbar {
-    flex-wrap: nowrap;
+    gap: var(--space-1);
   }
 
-  .toolbarDivider {
-    display: block;
+  .toolbarButton {
+    padding: 0 var(--space-2);
+    font-size: 0.75rem;
   }
 }
 
-@media (max-width: 439.98px) {
+@media (max-width: 639.98px) {
   .desktopZoomControl {
     display: none;
   }
 }
 
+@media (min-width: 640px) {
+  .toolbarGroup {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+  }
+
+  .toolbarButton {
+    padding: 0 var(--space-3);
+    font-size: 0.8125rem;
+  }
+}
+
+@media (min-width: 720px) {
+  .toolbarDivider {
+    display: block;
+  }
+}
+
 @media (min-width: 1024px) {
   .toolbarButton {
-    min-width: 36px;
+    min-width: auto;
     min-height: 36px;
   }
 

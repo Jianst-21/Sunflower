@@ -10,6 +10,7 @@ import { getFlowerDefinition } from '../flowers/registry';
 import type {
   BotanicalPart,
   FlowerId,
+  InstanceBloomStyle,
   PetalFontStyle,
   WordPackId,
 } from '../flowers/types';
@@ -23,6 +24,7 @@ import {
 } from './camera-rig';
 import {
   createBotanicalShaderMaterial,
+  getBloomModeForFlower,
   type BotanicalShaderUniforms,
 } from './shaders';
 import { buildWordAtlas, type UvRect, type WordAtlasData } from './word-atlas';
@@ -57,6 +59,12 @@ const PART_TYPE_INDEX: Readonly<Record<BotanicalPart, number>> = {
   leaf: 3,
   wrap: 4,
   butterfly: 5,
+};
+
+const BLOOM_STYLE_INDEX: Readonly<Record<InstanceBloomStyle, number>> = {
+  fold: 0,
+  enclosed: 1,
+  radial: 2,
 };
 
 const IDENTITY_MATRIX = new THREE.Matrix4().identity();
@@ -813,6 +821,9 @@ export class FlowerScene {
     const uvRects = new Float32Array(count * 4);
     const colors = new Float32Array(count * 3);
     const metas = new Float32Array(count * 4);
+    const bloomPivots = new Float32Array(count * 4);
+    const bloomAxes = new Float32Array(count * 4);
+    const defaultBloomMode = getBloomModeForFlower(flower.id);
 
     for (let i = 0; i < count; i += 1) {
       const spec = specs[i];
@@ -853,6 +864,23 @@ export class FlowerScene {
       metas[o4 + 1] = clamp(spec.bloomDelay, 0, 1);
       metas[o4 + 2] = spec.swayWeight;
       metas[o4 + 3] = spec.scale;
+
+      const pivot = spec.bloomPivot;
+      bloomPivots[o4] = pivot ? pivot[0] : 0;
+      bloomPivots[o4 + 1] = pivot ? pivot[1] : 0.76;
+      bloomPivots[o4 + 2] = pivot ? pivot[2] : 0;
+      bloomPivots[o4 + 3] =
+        spec.bloomScale && Number.isFinite(spec.bloomScale) && spec.bloomScale > 0
+          ? spec.bloomScale
+          : 1;
+
+      const axis = spec.bloomAxis;
+      bloomAxes[o4] = axis ? axis[0] : 0;
+      bloomAxes[o4 + 1] = axis ? axis[1] : 1;
+      bloomAxes[o4 + 2] = axis ? axis[2] : 0;
+      bloomAxes[o4 + 3] = spec.bloomStyle
+        ? BLOOM_STYLE_INDEX[spec.bloomStyle]
+        : defaultBloomMode;
     }
 
     const basePlane = new THREE.PlaneGeometry(1, 1);
@@ -896,6 +924,14 @@ export class FlowerScene {
       'aMeta',
       new THREE.InstancedBufferAttribute(metas, 4),
     );
+    geometry.setAttribute(
+      'aBloomPivot',
+      new THREE.InstancedBufferAttribute(bloomPivots, 4),
+    );
+    geometry.setAttribute(
+      'aBloomAxis',
+      new THREE.InstancedBufferAttribute(bloomAxes, 4),
+    );
 
     const texture = new THREE.CanvasTexture(atlas.canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
@@ -907,6 +943,7 @@ export class FlowerScene {
       texture,
       this.config.reducedMotion,
       this.tier.quadScale,
+      getBloomModeForFlower(flower.id),
     );
     const uniforms = getShaderUniforms(material);
     uniforms.uTime.value = this.timeSeconds;

@@ -16,17 +16,6 @@ export interface CanvasToolbarProps {
   onTogglePreview?: () => void;
 }
 
-const ICON_PROPS = {
-  className: styles.toolbarIcon,
-  viewBox: '0 0 20 20',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 1.75,
-  strokeLinecap: 'round' as const,
-  strokeLinejoin: 'round' as const,
-  'aria-hidden': true,
-};
-
 export function CanvasToolbar({
   isPlaying,
   autoTour,
@@ -44,7 +33,9 @@ export function CanvasToolbar({
 }: CanvasToolbarProps) {
   const effectivePlaying = reducedMotion ? false : isPlaying;
   const effectiveAutoTour = reducedMotion ? false : autoTour;
+  const playText = effectivePlaying ? 'Pause' : 'Play';
   const playLabel = effectivePlaying ? 'Pause animation' : 'Play animation';
+  const previewText = isViewerPreview ? 'Exit Preview' : 'Preview';
   const previewLabel = isViewerPreview ? 'Exit preview' : 'Preview recipient';
   const lockHint = 'Unlocks after bloom finishes';
 
@@ -64,16 +55,7 @@ export function CanvasToolbar({
           disabled={reducedMotion}
           onClick={onTogglePlay}
         >
-          <svg {...ICON_PROPS}>
-            {effectivePlaying ? (
-              <>
-                <line x1="7" y1="4.75" x2="7" y2="15.25" />
-                <line x1="13" y1="4.75" x2="13" y2="15.25" />
-              </>
-            ) : (
-              <polygon points="6.5 4.75 15 10 6.5 15.25" />
-            )}
-          </svg>
+          {playText}
         </button>
 
         <button
@@ -83,10 +65,7 @@ export function CanvasToolbar({
           title="Replay bloom"
           onClick={onReplay}
         >
-          <svg {...ICON_PROPS}>
-            <path d="M4.5 10a5.5 5.5 0 1 1 1.6 3.9" />
-            <polyline points="4.5 6.2 4.5 10.2 8.5 10.2" />
-          </svg>
+          Replay
         </button>
 
         <button
@@ -97,13 +76,7 @@ export function CanvasToolbar({
           disabled={cameraLocked}
           onClick={onResetView}
         >
-          <svg {...ICON_PROPS}>
-            <path d="M3.75 7.5V4.75a1 1 0 0 1 1-1H7.5" />
-            <path d="M12.5 3.75h2.75a1 1 0 0 1 1 1V7.5" />
-            <path d="M16.25 12.5v2.75a1 1 0 0 1-1 1H12.5" />
-            <path d="M7.5 16.25H4.75a1 1 0 0 1-1-1V12.5" />
-            <circle cx="10" cy="10" r="1.5" />
-          </svg>
+          Reset View
         </button>
       </div>
 
@@ -122,16 +95,7 @@ export function CanvasToolbar({
           disabled={reducedMotion || cameraLocked}
           onClick={onToggleAutoTour}
         >
-          <svg {...ICON_PROPS}>
-            <ellipse
-              cx="10"
-              cy="10"
-              rx="6.75"
-              ry="3.75"
-              transform="rotate(-20 10 10)"
-            />
-            <circle cx="10" cy="10" r="1.75" />
-          </svg>
+          Auto-Tour
         </button>
 
         <button
@@ -142,10 +106,7 @@ export function CanvasToolbar({
           disabled={cameraLocked}
           onClick={onZoomIn}
         >
-          <svg {...ICON_PROPS}>
-            <line x1="10" y1="4.75" x2="10" y2="15.25" />
-            <line x1="4.75" y1="10" x2="15.25" y2="10" />
-          </svg>
+          Zoom In
         </button>
 
         <button
@@ -156,9 +117,7 @@ export function CanvasToolbar({
           disabled={cameraLocked}
           onClick={onZoomOut}
         >
-          <svg {...ICON_PROPS}>
-            <line x1="4.75" y1="10" x2="15.25" y2="10" />
-          </svg>
+          Zoom Out
         </button>
 
         {showPreviewToggle ? (
@@ -170,13 +129,7 @@ export function CanvasToolbar({
             title={previewLabel}
             onClick={onTogglePreview}
           >
-            <svg {...ICON_PROPS}>
-              <path d="M2.5 10s2.8-4.75 7.5-4.75S17.5 10 17.5 10s-2.8 4.75-7.5 4.75S2.5 10 2.5 10Z" />
-              <circle cx="10" cy="10" r="2.25" />
-              {isViewerPreview ? (
-                <line x1="4.25" y1="15.75" x2="15.75" y2="4.25" />
-              ) : null}
-            </svg>
+            {previewText}
           </button>
         ) : null}
       </div>

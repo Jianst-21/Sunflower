@@ -287,6 +287,7 @@ describe('flowers/registry and full catalog', () => {
       resolvePalette('bouquet', 'warm-garden'),
     );
     const wrapSpecs = warm.filter((spec) => spec.part === 'wrap');
+    const stemSpecs = warm.filter((spec) => spec.part === 'stem');
     const butterflySpecs = warm.filter((spec) => spec.part === 'butterfly');
 
     const minWrapY = Math.min(...wrapSpecs.map((spec) => spec.targetPos[1]));
@@ -295,6 +296,35 @@ describe('flowers/registry and full catalog', () => {
     expect(minWrapY).toBeLessThan(-1.8);
     expect(maxWrapY).toBeLessThanOrEqual(0.3);
     expect(maxWrapY).toBeGreaterThan(0.0);
+
+    // Bundled stems must protrude clearly below the paper cone and rise above the collar to support the blooms.
+    const minStemY = Math.min(...stemSpecs.map((spec) => spec.targetPos[1]));
+    const maxStemY = Math.max(...stemSpecs.map((spec) => spec.targetPos[1]));
+    expect(stemSpecs.length).toBeGreaterThanOrEqual(300);
+    expect(minStemY).toBeLessThan(minWrapY - 0.35);
+    expect(maxStemY).toBeGreaterThan(maxWrapY + 0.25);
+
+    // Mini-blooms carry per-bloom pivot/axis/style metadata so roses & lily physically bloom (mekar) while sunflowers radiate.
+    const petalSpecs = warm.filter((spec) => spec.part === 'petal');
+    const bloomStyles = new Set(petalSpecs.map((spec) => spec.bloomStyle));
+    expect(bloomStyles.has('fold')).toBe(true);
+    expect(bloomStyles.has('enclosed')).toBe(true);
+    expect(bloomStyles.has('radial')).toBe(true);
+    for (const spec of petalSpecs) {
+      expect(spec.bloomPivot).toBeDefined();
+      expect(spec.bloomAxis).toBeDefined();
+      expect(spec.bloomScale).toBeGreaterThan(0);
+      const ax = spec.bloomAxis!;
+      expect(Math.hypot(ax[0], ax[1], ax[2])).toBeCloseTo(1, 3);
+    }
+
+    // Bouquet text quads use boosted density scaling so the 5-flower wrap reads richly populated.
+    const avgWrapScale =
+      wrapSpecs.reduce((sum, spec) => sum + spec.scale, 0) / wrapSpecs.length;
+    const avgPetalScale =
+      petalSpecs.reduce((sum, spec) => sum + spec.scale, 0) / petalSpecs.length;
+    expect(avgWrapScale).toBeGreaterThanOrEqual(1.05);
+    expect(avgPetalScale).toBeGreaterThanOrEqual(1.0);
 
     for (const spec of butterflySpecs) {
       expect(spec.targetPos[0]).toBeLessThan(0);

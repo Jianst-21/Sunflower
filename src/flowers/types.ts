@@ -8,6 +8,8 @@ export type WordPackId = 'botanical' | 'multilingual-love' | 'warm-wishes' | 'cu
 
 export type PetalFontStyle = 'serif' | 'mono';
 
+export type InstanceBloomStyle = 'fold' | 'enclosed' | 'radial';
+
 export interface WordInstanceSpec {
   startPos: Vec3;
   targetPos: Vec3;
@@ -19,6 +21,14 @@ export interface WordInstanceSpec {
   swayWeight: number;
   scale: number;
   tokenIndexHint: number;
+  /** Optional local bloom pivot for multi-flower arrangements. */
+  bloomPivot?: Vec3;
+  /** Optional unit local bloom axis for multi-flower arrangements. */
+  bloomAxis?: Vec3;
+  /** Optional local bloom scale (default 1) for multi-flower arrangements. */
+  bloomScale?: number;
+  /** Optional bloom style ('fold' | 'enclosed' | 'radial'). */
+  bloomStyle?: InstanceBloomStyle;
 }
 
 export interface FlowerPalette {
