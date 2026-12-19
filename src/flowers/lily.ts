@@ -17,7 +17,13 @@ import {
   sampleSurfacePatch,
   surfaceTangents,
 } from './geometry-helpers';
-import type { FlowerDefinition, FlowerPalette, WordInstanceSpec } from './types';
+import { generateMultiBloomPoints } from './multi-bloom';
+import type {
+  BloomCount,
+  FlowerDefinition,
+  FlowerPalette,
+  WordInstanceSpec,
+} from './types';
 
 // Slight forward pitch (~21 deg) opens the trumpet throat and stamens toward the viewer.
 const HEAD_CENTER: Vec3 = [0, 0.72, 0.05];
@@ -104,7 +110,11 @@ function lilyLeafPoint(
 function generateLilyPoints(
   budget: number,
   palette: FlowerPalette,
+  bloomCount: BloomCount = 1,
 ): WordInstanceSpec[] {
+  if (bloomCount === 3 || bloomCount === 5) {
+    return generateMultiBloomPoints('lily', bloomCount, budget, palette);
+  }
   if (!Number.isFinite(budget) || budget <= 0) {
     return [];
   }

@@ -17,7 +17,13 @@ import {
   sampleSurfacePatch,
   surfaceTangents,
 } from './geometry-helpers';
-import type { FlowerDefinition, FlowerPalette, WordInstanceSpec } from './types';
+import { generateMultiBloomPoints } from './multi-bloom';
+import type {
+  BloomCount,
+  FlowerDefinition,
+  FlowerPalette,
+  WordInstanceSpec,
+} from './types';
 
 function stemCurve(t: number): Vec3 {
   return [
@@ -109,7 +115,11 @@ function tulipLeafPoint(
 function generateTulipPoints(
   budget: number,
   palette: FlowerPalette,
+  bloomCount: BloomCount = 1,
 ): WordInstanceSpec[] {
+  if (bloomCount === 3 || bloomCount === 5) {
+    return generateMultiBloomPoints('tulip', bloomCount, budget, palette);
+  }
   if (!Number.isFinite(budget) || budget <= 0) {
     return [];
   }

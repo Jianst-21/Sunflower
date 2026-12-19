@@ -1,11 +1,14 @@
 import { useState, type KeyboardEvent } from 'react';
 import { getPalettesForFlower } from '../flowers/palettes';
 import { LIST_FLOWERS } from '../flowers/registry';
-import type {
-  FlowerId,
-  FlowerPalette,
-  PetalFontStyle,
-  WordPackId,
+import {
+  normalizeBloomCount,
+  supportsMultiBloom,
+  type BloomCount,
+  type FlowerId,
+  type FlowerPalette,
+  type PetalFontStyle,
+  type WordPackId,
 } from '../flowers/types';
 import { MAX_CUSTOM_WORDS, WORD_PACKS } from '../flowers/word-packs';
 import {
@@ -25,6 +28,28 @@ const STUDIO_TABS: ReadonlyArray<{ id: StudioTab; label: string }> = [
   { id: 'share', label: 'Share' },
 ];
 
+const BLOOM_COUNT_OPTIONS: ReadonlyArray<{
+  count: BloomCount;
+  label: string;
+  description: string;
+}> = [
+  {
+    count: 1,
+    label: 'Single',
+    description: 'One stem with a single full-size bloom.',
+  },
+  {
+    count: 3,
+    label: '3 Blooms',
+    description: 'One branching stem carrying three larger blooms.',
+  },
+  {
+    count: 5,
+    label: '5 Blooms',
+    description: 'One branching stem carrying five staggered blooms.',
+  },
+];
+
 export interface StudioPanelProps {
   isDesktop: boolean;
   state: SharePayloadV1;
@@ -35,6 +60,7 @@ export interface StudioPanelProps {
   exportError: string | null;
   isExporting: boolean;
   onSelectFlower: (flower: FlowerId) => void;
+  onSelectBloomCount: (count: BloomCount) => void;
   onSelectPalette: (paletteId: string) => void;
   onSelectWordPack: (wordPack: WordPackId) => void;
   onCustomWordsChange: (value: string) => void;
@@ -82,6 +108,7 @@ export function StudioPanel({
   exportError,
   isExporting,
   onSelectFlower,
+  onSelectBloomCount,
   onSelectPalette,
   onSelectWordPack,
   onCustomWordsChange,
@@ -96,6 +123,11 @@ export function StudioPanel({
   const [activeTab, setActiveTab] = useState<StudioTab>('flower');
 
   const palettes = getPalettesForFlower(state.flower);
+  const canMultiBloom = supportsMultiBloom(state.flower);
+  const activeBloomCount = normalizeBloomCount(state.flower, state.bloomCount);
+  const activeBloomOption =
+    BLOOM_COUNT_OPTIONS.find((option) => option.count === activeBloomCount) ??
+    BLOOM_COUNT_OPTIONS[0];
   const activePack =
     WORD_PACKS.find((pack) => pack.id === state.wordPack) ?? WORD_PACKS[0];
   const titleValue = state.title ?? '';
@@ -214,6 +246,29 @@ export function StudioPanel({
               })}
             </div>
           </div>
+
+          {canMultiBloom ? (
+            <div className={styles.group}>
+              <h3 className={styles.groupLabel}>Blooms</h3>
+              <div className={styles.segmentedThree}>
+                {BLOOM_COUNT_OPTIONS.map((option) => {
+                  const isActive = option.count === activeBloomCount;
+                  return (
+                    <button
+                      key={option.count}
+                      type="button"
+                      className={styles.choiceButton}
+                      aria-pressed={isActive}
+                      onClick={() => onSelectBloomCount(option.count)}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className={styles.helper}>{activeBloomOption.description}</p>
+            </div>
+          ) : null}
 
           <div className={styles.group}>
             <h3 className={styles.groupLabel}>Palette</h3>

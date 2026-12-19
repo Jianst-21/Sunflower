@@ -84,6 +84,7 @@ function serializeConfigKey(config: SceneConfig): string {
   return JSON.stringify([
     config.flowerId,
     config.paletteId ?? '',
+    config.bloomCount ?? 1,
     config.wordPack,
     config.petalFont,
     config.reducedMotion,

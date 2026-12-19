@@ -19,7 +19,13 @@ import type { SceneConfig } from './engine/flower-scene';
 import { exportFlowerSnapshot } from './engine/snapshot';
 import { getPalettesForFlower } from './flowers/palettes';
 import { getFlowerDefinition } from './flowers/registry';
-import type { FlowerId, PetalFontStyle, WordPackId } from './flowers/types';
+import {
+  normalizeBloomCount,
+  type BloomCount,
+  type FlowerId,
+  type PetalFontStyle,
+  type WordPackId,
+} from './flowers/types';
 import { sanitizeCustomWords } from './flowers/word-packs';
 import {
   buildShareUrl,
@@ -171,6 +177,7 @@ export function App({ initialSearch, sceneFactory }: AppProps) {
     () => ({
       flowerId: shareState.flower,
       paletteId: shareState.palette,
+      bloomCount: normalizeBloomCount(shareState.flower, shareState.bloomCount),
       wordPack: shareState.wordPack,
       customWords:
         shareState.wordPack === 'custom' && parsedCustomWords.length > 0
@@ -182,6 +189,7 @@ export function App({ initialSearch, sceneFactory }: AppProps) {
     [
       shareState.flower,
       shareState.palette,
+      shareState.bloomCount,
       shareState.wordPack,
       shareState.petalFont,
       parsedCustomWords,
@@ -213,11 +221,29 @@ export function App({ initialSearch, sceneFactory }: AppProps) {
   const handleSelectFlower = useCallback(
     (flower: FlowerId) => {
       const defaultPalette = getPalettesForFlower(flower)[0]?.id;
-      setShareState((prev) => ({
-        ...prev,
-        flower,
-        palette: defaultPalette,
-      }));
+      setShareState((prev) => {
+        const nextCount = normalizeBloomCount(flower, prev.bloomCount);
+        return {
+          ...prev,
+          flower,
+          palette: defaultPalette,
+          bloomCount: nextCount === 1 ? undefined : nextCount,
+        };
+      });
+      clearShareFeedback();
+    },
+    [clearShareFeedback],
+  );
+
+  const handleSelectBloomCount = useCallback(
+    (count: BloomCount) => {
+      setShareState((prev) => {
+        const nextCount = normalizeBloomCount(prev.flower, count);
+        return {
+          ...prev,
+          bloomCount: nextCount === 1 ? undefined : nextCount,
+        };
+      });
       clearShareFeedback();
     },
     [clearShareFeedback],
@@ -579,6 +605,7 @@ export function App({ initialSearch, sceneFactory }: AppProps) {
           exportError={exportError}
           isExporting={isExporting}
           onSelectFlower={handleSelectFlower}
+          onSelectBloomCount={handleSelectBloomCount}
           onSelectPalette={handleSelectPalette}
           onSelectWordPack={handleSelectWordPack}
           onCustomWordsChange={handleCustomWordsChange}

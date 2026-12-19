@@ -17,7 +17,13 @@ import {
   sampleSurfacePatch,
   surfaceTangents,
 } from './geometry-helpers';
-import type { FlowerDefinition, FlowerPalette, WordInstanceSpec } from './types';
+import { generateMultiBloomPoints } from './multi-bloom';
+import type {
+  BloomCount,
+  FlowerDefinition,
+  FlowerPalette,
+  WordInstanceSpec,
+} from './types';
 
 const HEAD_CENTER: Vec3 = [0, 0.86, 0.04];
 const NOD_RAD = 0.18;
@@ -99,7 +105,11 @@ function roseLeafPoint(
 function generateRosePoints(
   budget: number,
   palette: FlowerPalette,
+  bloomCount: BloomCount = 1,
 ): WordInstanceSpec[] {
+  if (bloomCount === 3 || bloomCount === 5) {
+    return generateMultiBloomPoints('rose', bloomCount, budget, palette);
+  }
   if (!Number.isFinite(budget) || budget <= 0) {
     return [];
   }

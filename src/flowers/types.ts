@@ -2,6 +2,22 @@ import type { Quat, Vec3 } from '../core/math';
 
 export type FlowerId = 'sunflower' | 'rose' | 'lily' | 'tulip' | 'bouquet';
 
+export type BloomCount = 1 | 3 | 5;
+
+export function supportsMultiBloom(flowerId: FlowerId): boolean {
+  return flowerId === 'rose' || flowerId === 'lily' || flowerId === 'tulip';
+}
+
+export function normalizeBloomCount(
+  flowerId: FlowerId,
+  value?: unknown,
+): BloomCount {
+  if (!supportsMultiBloom(flowerId)) {
+    return 1;
+  }
+  return value === 3 || value === 5 ? value : 1;
+}
+
 export type BotanicalPart = 'center' | 'petal' | 'stem' | 'leaf' | 'wrap' | 'butterfly';
 
 export type WordPackId = 'botanical' | 'multilingual-love' | 'warm-wishes' | 'custom';
@@ -50,5 +66,9 @@ export interface FlowerDefinition {
   subtitle: string;
   defaultTokens: Record<BotanicalPart, string[]>;
   codeLines: string[];
-  generatePoints: (budget: number, palette: FlowerPalette) => WordInstanceSpec[];
+  generatePoints: (
+    budget: number,
+    palette: FlowerPalette,
+    bloomCount?: BloomCount,
+  ) => WordInstanceSpec[];
 }

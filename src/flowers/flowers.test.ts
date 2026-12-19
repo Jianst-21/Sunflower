@@ -354,4 +354,82 @@ describe('flowers/registry and full catalog', () => {
     expect(fallbackPoints.some((spec) => spec.part === 'wrap')).toBe(true);
     expect(fallbackPoints.some((spec) => spec.part === 'butterfly')).toBe(true);
   });
+
+  it.each([
+    ['rose', roseDefinition, 'fold'],
+    ['lily', lilyDefinition, 'enclosed'],
+    ['tulip', tulipDefinition, 'fold'],
+  ] as const)(
+    'generates branching 3-bloom and 5-bloom arrangements for %s with valid bounds, pivots, and larger trio scale',
+    (id, flower, expectedStyle) => {
+      const palette = resolvePalette(id);
+      const avgScaleByCount: Record<3 | 5, number> = { 3: 0, 5: 0 };
+
+      for (const bloomCount of [3, 5] as const) {
+        for (const budget of TEST_BUDGETS) {
+          const points = flower.generatePoints(budget, palette, bloomCount);
+          expect(points.length).toBeGreaterThan(0);
+          expect(points.length).toBeLessThanOrEqual(budget);
+
+          const violations: string[] = [];
+          const pivotKeys = new Set<string>();
+          let petalScaleSum = 0;
+          let petalScaleCount = 0;
+          let stemCount = 0;
+          let leafCount = 0;
+          let centerCount = 0;
+
+          for (let i = 0; i < points.length; i++) {
+            const spec = points[i];
+            const v = collectSpecViolation(spec, i);
+            if (v && violations.length < 5) {
+              violations.push(v);
+            }
+            if (spec.part === 'stem') stemCount += 1;
+            if (spec.part === 'leaf') leafCount += 1;
+            if (spec.part === 'center') centerCount += 1;
+            if (spec.part === 'petal' || spec.part === 'center') {
+              if (!spec.bloomPivot || !spec.bloomAxis || !(spec.bloomScale && spec.bloomScale > 0)) {
+                if (violations.length < 5) {
+                  violations.push(`index ${i}: missing bloom pivot/axis/scale`);
+                }
+                continue;
+              }
+              if (spec.bloomStyle !== expectedStyle) {
+                if (violations.length < 5) {
+                  violations.push(`index ${i}: unexpected bloomStyle ${String(spec.bloomStyle)}`);
+                }
+              }
+              const ax = spec.bloomAxis;
+              const axLen = Math.hypot(ax[0], ax[1], ax[2]);
+              if (Math.abs(axLen - 1) > 0.005) {
+                if (violations.length < 5) {
+                  violations.push(`index ${i}: non-unit bloomAxis length ${axLen}`);
+                }
+              }
+              const pv = spec.bloomPivot;
+              pivotKeys.add(`${pv[0].toFixed(2)},${pv[1].toFixed(2)},${pv[2].toFixed(2)}`);
+              if (spec.part === 'petal') {
+                petalScaleSum += spec.bloomScale;
+                petalScaleCount += 1;
+              }
+            }
+          }
+
+          expect(violations).toEqual([]);
+          expect(stemCount).toBeGreaterThan(0);
+          expect(leafCount).toBeGreaterThan(0);
+          expect(centerCount).toBeGreaterThan(0);
+          expect(pivotKeys.size).toBe(bloomCount);
+
+          if (budget === 3000) {
+            avgScaleByCount[bloomCount] = petalScaleSum / Math.max(1, petalScaleCount);
+          }
+        }
+      }
+
+      // 3-bloom arrangement must render noticeably larger blooms than 5-bloom spray
+      expect(avgScaleByCount[3]).toBeGreaterThan(avgScaleByCount[5] + 0.08);
+    },
+  );
 });

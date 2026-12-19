@@ -1,6 +1,12 @@
 import { resolvePalette } from '../flowers/palettes';
 import { isFlowerId } from '../flowers/registry';
-import type { FlowerId, PetalFontStyle, WordPackId } from '../flowers/types';
+import {
+  normalizeBloomCount,
+  type BloomCount,
+  type FlowerId,
+  type PetalFontStyle,
+  type WordPackId,
+} from '../flowers/types';
 import { WORD_PACKS, sanitizeCustomWords } from '../flowers/word-packs';
 
 export const MAX_TITLE_LENGTH = 60;
@@ -17,6 +23,7 @@ export interface SharePayloadV1 {
   v: 1;
   flower: FlowerId;
   palette?: string;
+  bloomCount?: BloomCount;
   wordPack: WordPackId;
   petalFont: PetalFontStyle;
   title?: string;
@@ -107,6 +114,7 @@ export function normalizeShareState(input: Partial<SharePayloadV1>): SharePayloa
     flower,
     typeof input.palette === 'string' ? input.palette : undefined,
   ).id;
+  const bloomCount = normalizeBloomCount(flower, input.bloomCount);
   const wordPack = normalizeWordPack(input.wordPack);
   const petalFont = normalizePetalFont(input.petalFont);
   const title = normalizeText(input.title, MAX_TITLE_LENGTH);
@@ -126,6 +134,10 @@ export function normalizeShareState(input: Partial<SharePayloadV1>): SharePayloa
     petalFont,
     showCode: input.showCode === true,
   };
+
+  if (bloomCount !== 1) {
+    normalized.bloomCount = bloomCount;
+  }
 
   if (title !== undefined) {
     normalized.title = title;

@@ -193,4 +193,38 @@ describe('share-url state serialization and validation', () => {
     expect(hasGreetingText({ message: 'Happy Birthday' })).toBe(true);
     expect(hasGreetingText({ sender: 'Mina' })).toBe(true);
   });
+
+  it('round-trips bloomCount 3 and 5 for rose, lily, and tulip while omitting 1 and unsupported species', () => {
+    for (const flower of ['rose', 'lily', 'tulip'] as const) {
+      for (const bloomCount of [3, 5] as const) {
+        const url = buildShareUrl('https://sunflower.example/', {
+          ...DEFAULT_SHARE_STATE,
+          flower,
+          bloomCount,
+        });
+        const decoded = decodeShareUrl(new URL(url).search);
+        expect(decoded.ok).toBe(true);
+        expect(decoded.mode).toBe('viewer');
+        expect(decoded.state.flower).toBe(flower);
+        expect(decoded.state.bloomCount).toBe(bloomCount);
+      }
+    }
+
+    // Default single bloom omits bloomCount to keep links compact
+    const singleNormalized = normalizeShareState({ flower: 'rose', bloomCount: 1 });
+    expect('bloomCount' in singleNormalized).toBe(false);
+
+    // Sunflower and Bouquet always normalize back to single (omitted)
+    const sunflowerMulti = normalizeShareState({ flower: 'sunflower', bloomCount: 5 });
+    expect('bloomCount' in sunflowerMulti).toBe(false);
+    const bouquetMulti = normalizeShareState({ flower: 'bouquet', bloomCount: 3 });
+    expect('bloomCount' in bouquetMulti).toBe(false);
+
+    // Invalid bloom counts degrade safely
+    const invalidCount = normalizeShareState({
+      flower: 'lily',
+      bloomCount: 7 as unknown as 3,
+    });
+    expect('bloomCount' in invalidCount).toBe(false);
+  });
 });

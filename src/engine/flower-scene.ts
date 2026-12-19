@@ -7,12 +7,14 @@ import {
 import { clamp } from '../core/math';
 import { resolvePalette } from '../flowers/palettes';
 import { getFlowerDefinition } from '../flowers/registry';
-import type {
-  BotanicalPart,
-  FlowerId,
-  InstanceBloomStyle,
-  PetalFontStyle,
-  WordPackId,
+import {
+  normalizeBloomCount,
+  type BloomCount,
+  type BotanicalPart,
+  type FlowerId,
+  type InstanceBloomStyle,
+  type PetalFontStyle,
+  type WordPackId,
 } from '../flowers/types';
 import { resolvePartWords } from '../flowers/word-packs';
 import {
@@ -72,6 +74,7 @@ const IDENTITY_MATRIX = new THREE.Matrix4().identity();
 export interface SceneConfig {
   flowerId: FlowerId;
   paletteId?: string;
+  bloomCount?: BloomCount;
   wordPack: WordPackId;
   customWords?: string[];
   petalFont: PetalFontStyle;
@@ -134,6 +137,8 @@ function configRequiresRebuild(prev: SceneConfig, next: SceneConfig): boolean {
   return (
     prev.flowerId !== next.flowerId ||
     prev.paletteId !== next.paletteId ||
+    normalizeBloomCount(prev.flowerId, prev.bloomCount) !==
+      normalizeBloomCount(next.flowerId, next.bloomCount) ||
     prev.wordPack !== next.wordPack ||
     prev.petalFont !== next.petalFont ||
     !customWordsEqual(prev.customWords, next.customWords)
@@ -812,7 +817,15 @@ export class FlowerScene {
     );
     const firstRect = atlas.rects.values().next().value ?? FALLBACK_UV_RECT;
 
-    const specs = flower.generatePoints(this.tier.maxInstances, palette);
+    const resolvedBloomCount = normalizeBloomCount(
+      flower.id,
+      this.config.bloomCount,
+    );
+    const specs = flower.generatePoints(
+      this.tier.maxInstances,
+      palette,
+      resolvedBloomCount,
+    );
     const count = Math.min(specs.length, this.tier.maxInstances);
 
     const startPositions = new Float32Array(count * 3);
@@ -823,7 +836,7 @@ export class FlowerScene {
     const metas = new Float32Array(count * 4);
     const bloomPivots = new Float32Array(count * 4);
     const bloomAxes = new Float32Array(count * 4);
-    const defaultBloomMode = getBloomModeForFlower(flower.id);
+    const defaultBloomMode = getBloomModeForFlower(flower.id, resolvedBloomCount);
 
     for (let i = 0; i < count; i += 1) {
       const spec = specs[i];
@@ -943,7 +956,7 @@ export class FlowerScene {
       texture,
       this.config.reducedMotion,
       this.tier.quadScale,
-      getBloomModeForFlower(flower.id),
+      defaultBloomMode,
     );
     const uniforms = getShaderUniforms(material);
     uniforms.uTime.value = this.timeSeconds;

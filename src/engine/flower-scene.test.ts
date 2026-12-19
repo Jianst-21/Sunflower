@@ -854,4 +854,44 @@ describe('engine/flower-scene', () => {
 
     scene.dispose();
   });
+
+  it('switches uBloomMode to multi-bloom mode (3) when bloomCount is 3 or 5 on rose, lily, or tulip', () => {
+    const canvas = document.createElement('canvas');
+    const mock = createMockRenderer();
+
+    const scene = new FlowerScene(
+      canvas,
+      makeConfig({ flowerId: 'rose', bloomCount: 3 }),
+      {
+        initialTier: makeTier({ maxInstances: 240 }),
+        rendererFactory: () => mock.renderer,
+      },
+    );
+
+    const getBloomMode = (): unknown => {
+      const threeScene = mock.getLastScene()!;
+      const mesh = threeScene.children.find(
+        (obj) => obj instanceof THREE.InstancedMesh,
+      ) as THREE.InstancedMesh;
+      const mat = mesh.material as THREE.ShaderMaterial;
+      return mat.uniforms.uBloomMode?.value;
+    };
+
+    expect(getBloomMode()).toBe(3);
+
+    scene.updateConfig(makeConfig({ flowerId: 'lily', bloomCount: 5 }));
+    expect(getBloomMode()).toBe(3);
+
+    scene.updateConfig(makeConfig({ flowerId: 'lily', bloomCount: 1 }));
+    expect(getBloomMode()).toBe(1);
+
+    scene.updateConfig(makeConfig({ flowerId: 'tulip', bloomCount: 3 }));
+    expect(getBloomMode()).toBe(3);
+
+    // Sunflower ignores multi-bloom and stays on single radial mode (2)
+    scene.updateConfig(makeConfig({ flowerId: 'sunflower', bloomCount: 5 }));
+    expect(getBloomMode()).toBe(2);
+
+    scene.dispose();
+  });
 });

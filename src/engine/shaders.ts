@@ -1,9 +1,19 @@
 import * as THREE from 'three';
-import type { FlowerId } from '../flowers/types';
+import {
+  normalizeBloomCount,
+  type BloomCount,
+  type FlowerId,
+} from '../flowers/types';
 
 export type BloomMode = 0 | 1 | 2 | 3;
 
-export function getBloomModeForFlower(flowerId: FlowerId): BloomMode {
+export function getBloomModeForFlower(
+  flowerId: FlowerId,
+  bloomCount: BloomCount = 1,
+): BloomMode {
+  if (normalizeBloomCount(flowerId, bloomCount) > 1) {
+    return 3;
+  }
   switch (flowerId) {
     case 'lily':
       return 1;

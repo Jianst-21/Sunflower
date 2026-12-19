@@ -406,4 +406,41 @@ describe('App integration', () => {
       window.matchMedia = originalMatchMedia;
     }
   });
+
+  it('shows Single / 3 Blooms / 5 Blooms selector only for Rose, Lily, and Tulip and syncs scene config', () => {
+    const { factory, bundle } = createSceneHarness();
+    render(<App initialSearch="" sceneFactory={factory} />);
+
+    // Hidden for default Sunflower
+    expect(screen.queryByRole('button', { name: '3 Blooms' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '5 Blooms' })).not.toBeInTheDocument();
+
+    // Visible for Rose
+    fireEvent.click(screen.getByRole('button', { name: /Rose/i }));
+    const singleBtn = screen.getByRole('button', { name: 'Single' });
+    const trioBtn = screen.getByRole('button', { name: '3 Blooms' });
+    const fiveBtn = screen.getByRole('button', { name: '5 Blooms' });
+    expect(singleBtn).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(trioBtn);
+    expect(trioBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(bundle.getLastConfig()?.bloomCount).toBe(3);
+
+    fireEvent.click(fiveBtn);
+    expect(fiveBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(bundle.getLastConfig()?.bloomCount).toBe(5);
+
+    // Switching to Lily preserves multi-bloom count
+    fireEvent.click(screen.getByRole('button', { name: /Lily/i }));
+    expect(screen.getByRole('button', { name: '5 Blooms' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(bundle.getLastConfig()?.bloomCount).toBe(5);
+
+    // Switching to Bouquet hides selector and resets bloomCount to 1
+    fireEvent.click(screen.getByRole('button', { name: /Bouquet/i }));
+    expect(screen.queryByRole('button', { name: '3 Blooms' })).not.toBeInTheDocument();
+    expect(bundle.getLastConfig()?.bloomCount).toBe(1);
+  });
 });
