@@ -808,4 +808,50 @@ describe('engine/flower-scene', () => {
 
     scene.dispose();
   });
+
+  it('packs butterfly hinge frame attributes and includes GPU wing-flap & hover animation for Bouquet', () => {
+    const canvas = document.createElement('canvas');
+    const mock = createMockRenderer();
+
+    const scene = new FlowerScene(canvas, makeConfig({ flowerId: 'bouquet' }), {
+      initialTier: makeTier({ maxInstances: 240 }),
+      rendererFactory: () => mock.renderer,
+    });
+
+    const threeScene = mock.getLastScene()!;
+    const mesh = threeScene.children.find(
+      (obj) => obj instanceof THREE.InstancedMesh,
+    ) as THREE.InstancedMesh;
+    const metaAttr = mesh.geometry.getAttribute('aMeta') as THREE.InstancedBufferAttribute;
+    const pivotAttr = mesh.geometry.getAttribute(
+      'aBloomPivot',
+    ) as THREE.InstancedBufferAttribute;
+    const axisAttr = mesh.geometry.getAttribute(
+      'aBloomAxis',
+    ) as THREE.InstancedBufferAttribute;
+
+    let butterflyCount = 0;
+    for (let i = 0; i < mesh.count; i += 1) {
+      if (metaAttr.getX(i) === 5) {
+        butterflyCount += 1;
+        expect(pivotAttr.getX(i)).toBeCloseTo(-1.02, 2);
+        expect(pivotAttr.getY(i)).toBeCloseTo(1.24, 2);
+        expect(pivotAttr.getZ(i)).toBeCloseTo(0.56, 2);
+        const axLen = Math.hypot(
+          axisAttr.getX(i),
+          axisAttr.getY(i),
+          axisAttr.getZ(i),
+        );
+        expect(axLen).toBeCloseTo(1, 3);
+        expect(axisAttr.getX(i)).toBeGreaterThan(0.1);
+      }
+    }
+    expect(butterflyCount).toBeGreaterThan(0);
+
+    const material = mesh.material as THREE.ShaderMaterial;
+    expect(material.vertexShader).toContain('quatMul');
+    expect(material.vertexShader).toContain('bfFlap');
+
+    scene.dispose();
+  });
 });

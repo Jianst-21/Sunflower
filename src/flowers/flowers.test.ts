@@ -333,6 +333,11 @@ describe('flowers/registry and full catalog', () => {
       expect(spec.bloomDelay).toBeLessThanOrEqual(0.98);
       expect(spec.swayWeight).toBeGreaterThanOrEqual(0.9);
       expect(spec.swayWeight).toBeLessThanOrEqual(1.0);
+      expect(spec.bloomPivot).toBeDefined();
+      expect(spec.bloomAxis).toBeDefined();
+      expect(spec.bloomScale).toBeGreaterThan(0);
+      const bx = spec.bloomAxis!;
+      expect(Math.hypot(bx[0], bx[1], bx[2])).toBeCloseTo(1, 3);
     }
 
     const basePalette = resolvePalette('bouquet', 'warm-garden');

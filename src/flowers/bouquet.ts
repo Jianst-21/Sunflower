@@ -627,6 +627,11 @@ function generateBouquetPoints(
 
   // Hovering morpho butterfly positioned above the upper-left bouquet rim
   const bfBasis = makeBasis([-1.02, 1.24, 0.56], [0.22, 0.76, 0.61], 1.0);
+  const bfFrame = {
+    bloomPivot: bfBasis.origin,
+    bloomAxis: bfBasis.axis,
+    bloomScale: bfBasis.scale,
+  };
   const bodyBudget = butterflyBudget <= 2 ? 0 : Math.max(1, Math.floor(butterflyBudget * 0.12));
   const wingBudget = Math.max(0, butterflyBudget - bodyBudget);
 
@@ -643,6 +648,7 @@ function generateBouquetPoints(
       swayWeight: 0.95,
       scale: 0.78,
       tokenIndexHint: nextToken(),
+      ...bfFrame,
     });
   }
 
@@ -706,6 +712,7 @@ function generateBouquetPoints(
           swayWeight: mix(0.93, 0.97, edgeMix),
           scale: mix(0.86, 1.12, isFore ? 0.72 : 0.45),
           tokenIndexHint: nextToken(),
+          ...bfFrame,
         });
       },
     });

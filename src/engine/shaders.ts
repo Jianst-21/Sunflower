@@ -70,6 +70,13 @@ vec3 rotateByQuat(vec3 v, vec4 q) {
   return v + q.w * t + cross(q.xyz, t);
 }
 
+vec4 quatMul(vec4 a, vec4 b) {
+  return vec4(
+    a.w * b.xyz + b.w * a.xyz + cross(a.xyz, b.xyz),
+    a.w * b.w - dot(a.xyz, b.xyz)
+  );
+}
+
 float smootherstep(float edge0, float edge1, float x) {
   float t = clamp((x - edge0) / max(0.0001, edge1 - edge0), 0.0, 1.0);
   return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
@@ -177,6 +184,7 @@ void main() {
 
   float isPetal = step(0.5, partType) * step(partType, 1.5);
   float isCenter = step(partType, 0.5);
+  float isButterfly = step(4.5, partType);
 
   vec3 bloomedTarget = aTargetPos;
   vec4 foldQuat = vec4(0.0, 0.0, 0.0, 1.0);
@@ -338,6 +346,47 @@ void main() {
       // Mini-sunflowers radiate directly outward from their seed discs without bud folding.
       openWave = sin(arrival * PI) * isPetal * motionScale;
     }
+
+    if (isButterfly > 0.5) {
+      // Morpho butterfly: hinged wing flapping around body spine, hovering figure-8 drift, and gentle banking.
+      vec3 bfSpine = -bFwd;
+      vec3 bfRel = aTargetPos - bPivot;
+      float bfLx = dot(bfRel, bRight);
+      float bfLy = dot(bfRel, bfSpine);
+      float bfSide = bfLx >= 0.0 ? 1.0 : -1.0;
+      float wingMask = smoothstep(0.014, 0.055, abs(bfLx));
+
+      float bfGlide = 0.72 + 0.28 * sin(uTime * 1.15);
+      float bfLag = -bfLy * 0.55 - abs(bfLx) * 0.65;
+      float bfPhase = uTime * 9.6 + bfLag;
+      float bfRawWave = sin(bfPhase) + 0.18 * sin(bfPhase * 2.0 - 0.45);
+      float bfFlap = bfRawWave * 0.62 * bfGlide * wingMask * motionScale;
+
+      float wingHalf = (-bfSide * bfFlap) * 0.5;
+      vec4 wingQuat = vec4(bfSpine * sin(wingHalf), cos(wingHalf));
+
+      float driftPhase = uTime * 0.68;
+      float liftWave = sin(uTime * 9.6) * bfGlide;
+      vec3 hoverOffset = vec3(
+        sin(driftPhase) * 0.16 + sin(driftPhase * 2.0) * 0.045,
+        sin(uTime * 0.96 + 0.5) * 0.11 - liftWave * 0.045,
+        cos(driftPhase) * 0.13 + sin(uTime * 0.48) * 0.04
+      ) * motionScale;
+
+      float bankAngle = (cos(driftPhase) * 0.18 + sin(uTime * 1.35) * 0.05) * motionScale;
+      float pitchAngle = (cos(uTime * 0.96 + 0.5) * 0.12 - liftWave * 0.06) * motionScale;
+      vec4 bankQuat = vec4(bfSpine * sin(bankAngle * 0.5), cos(bankAngle * 0.5));
+      vec4 pitchQuat = vec4(bRight * sin(pitchAngle * 0.5), cos(pitchAngle * 0.5));
+      vec4 bodyTiltQuat = quatMul(pitchQuat, bankQuat);
+
+      vec3 flappedRel = rotateByQuat(bfRel, wingQuat);
+      vec3 tiltedRel = rotateByQuat(flappedRel, bodyTiltQuat);
+      bloomedTarget = bPivot + tiltedRel + hoverOffset;
+      foldQuat = quatMul(bodyTiltQuat, wingQuat);
+
+      // Subtle iridescent wing shimmer synchronized with each beat.
+      openWave = clamp(0.5 + 0.5 * sin(bfPhase), 0.0, 1.0) * wingMask * motionScale * 0.85;
+    }
   } else {
     // Rose & Tulip: non-rigid organic 3D teardrop bud folding and outer-to-inner peel bloom.
     float outerFirst = 1.0 - petalLayer;
@@ -400,7 +449,7 @@ void main() {
     breezePrimary + breezeSecondary,
     verticalBreath,
     breezeSecondary * 0.85 - breezePrimary * 0.45
-  ) * (swayWeight * eased * motionScale);
+  ) * (swayWeight * eased * motionScale * (1.0 - isButterfly));
 
   float qLenSq = dot(aOrient, aOrient);
   vec4 safeQuat = qLenSq > 1e-6 ? aOrient * inversesqrt(qLenSq) : vec4(0.0, 0.0, 0.0, 1.0);
